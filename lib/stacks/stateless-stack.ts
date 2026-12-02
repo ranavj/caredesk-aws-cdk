@@ -1,0 +1,147 @@
+import * as cdk from 'aws-cdk-lib';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as rds from 'aws-cdk-lib/aws-rds';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import { Construct } from 'constructs';
+import { AppFunction } from '../constructs/app-function';
+import { DataApiFunction } from '../constructs/data-api-function';
+
+export interface StatelessStackProps extends cdk.StackProps {
+  readonly vpc: ec2.IVpc;
+  readonly key: kms.IKey;
+  readonly bucket: s3.IBucket;
+  readonly demoSecret: secretsmanager.ISecret;
+  readonly cluster: rds.IDatabaseCluster;
+  readonly readerSecret: secretsmanager.ISecret;
+  readonly writerSecret: secretsmanager.ISecret;
+}
+
+/**
+ * Application code: Lambda functions only. Safe to deploy often;
+ * nothing here holds data, so a bad deploy can be rolled back without data loss.
+ */
+export class StatelessStack extends cdk.Stack {
+  constructor(scope: Construct, id: string, props: StatelessStackProps) {
+    super(scope, id, props);
+    const { vpc, key, bucket, demoSecret, cluster, readerSecret, writerSecret } = props;
+
+    // ---------- Documents (S3) ----------
+
+    const readDocFn = new AppFunction(this, 'ReadDocFn', {
+      entry: 'read-doc.ts',
+      logKey: key,
+      environment: { BUCKET_NAME: bucket.bucketName },
+    });
+    // Custom statement instead of grantRead: GetObject only, no ListBucket
+    readDocFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['s3:GetObject'],
+      resources: [bucket.arnForObjects('*')],
+    }));
+    key.grantDecrypt(readDocFn);
+
+    const writeDocFn = new AppFunction(this, 'WriteDocFn', {
+      entry: 'write-doc.ts',
+      logKey: key,
+      environment: { BUCKET_NAME: bucket.bucketName },
+    });
+    bucket.grantPut(writeDocFn, 'notes/*');
+
+    const deleteDocFn = new AppFunction(this, 'DeleteDocFn', {
+      entry: 'delete-doc.ts',
+      logKey: key,
+      environment: { BUCKET_NAME: bucket.bucketName },
+    });
+    bucket.grantDelete(deleteDocFn, 'notes/*');
+
+    // ---------- Secrets demo ----------
+
+    const readSecretFn = new AppFunction(this, 'ReadSecretFn', {
+      entry: 'read-secret.ts',
+      logKey: key,
+      environment: { SECRET_ARN: demoSecret.secretArn },
+    });
+    demoSecret.grantRead(readSecretFn);
+
+    // ---------- VPC probe (private subnet, egress only to S3) ----------
+
+    const probeSg = new ec2.SecurityGroup(this, 'VpcProbeSg', {
+      vpc,
+      description: 'VpcProbeFn: egress to S3 only',
+      allowAllOutbound: false,
+    });
+    probeSg.addEgressRule(
+      ec2.Peer.prefixList('pl-6ca54005'), // S3 prefix list in ap-southeast-2
+      ec2.Port.tcp(443),
+      'S3 HTTPS via gateway endpoint',
+    );
+
+    const vpcProbeFn = new AppFunction(this, 'VpcProbeFn', {
+      entry: 'vpc-probe.ts',
+      logKey: key,
+      timeout: cdk.Duration.seconds(15),
+      environment: { BUCKET_NAME: bucket.bucketName },
+      vpc,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+      securityGroups: [probeSg],
+    });
+    vpcProbeFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['s3:GetObject'],
+      resources: [bucket.arnForObjects('hello.txt')],
+    }));
+
+    key.grantDecrypt(vpcProbeFn);   // objects are SSE-KMS encrypted with this key
+    // ---------- Database features (Data API) ----------
+
+    const listPatientsFn = new DataApiFunction(this, 'ListPatientsFn', {
+      entry: 'list-patients.ts', logKey: key, cluster, dbSecret: readerSecret,
+    });
+    const addPatientFn = new DataApiFunction(this, 'AddPatientFn', {
+      entry: 'add-patient.ts', logKey: key, cluster, dbSecret: writerSecret,
+    });
+    const listAppointmentsFn = new DataApiFunction(this, 'ListAppointmentsFn', {
+      entry: 'list-appointments.ts', logKey: key, cluster, dbSecret: readerSecret,
+    });
+
+        // ---------- AI assistant (Bedrock) ----------
+
+    // Geo inference profile: requests are processed only in Australian regions
+    const assistantModelId = 'au.anthropic.claude-haiku-4-5-20251001-v1:0';
+    const askAssistantFn = new AppFunction(this, 'AskAssistantFn', {
+      entry: 'ask-assistant.ts',
+      logKey: key,
+      timeout: cdk.Duration.seconds(30),
+      environment: { MODEL_ID: assistantModelId },
+      // The pinned Bedrock SDK needs its own @smithy/@aws-sdk versions, not the runtime's
+      bundling: { bundleAwsSDK: true },
+    });
+    // Least privilege: only this one profile and the two regional models it routes to
+    askAssistantFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
+      resources: [
+        `arn:${this.partition}:bedrock:${this.region}:${this.account}:inference-profile/${assistantModelId}`,
+        `arn:${this.partition}:bedrock:ap-southeast-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0`,
+        `arn:${this.partition}:bedrock:ap-southeast-4::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0`,
+      ],
+    }));
+
+    // ---------- Outputs ----------
+
+    const outputs: Record<string, AppFunction> = {
+      ReadDocFunctionName: readDocFn,
+      WriteDocFunctionName: writeDocFn,
+      DeleteDocFunctionName: deleteDocFn,
+      ReadSecretFunctionName: readSecretFn,
+      VpcProbeFunctionName: vpcProbeFn,
+      ListPatientsFunctionName: listPatientsFn,
+      AddPatientFunctionName: addPatientFn,
+      ListAppointmentsFunctionName: listAppointmentsFn,
+      AskAssistantFunctionName: askAssistantFn,
+    };
+    for (const [name, fn] of Object.entries(outputs)) {
+      new cdk.CfnOutput(this, name, { value: fn.functionName });
+    }
+  }
+}

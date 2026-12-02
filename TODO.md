@@ -1,0 +1,247 @@
+# CareDesk: AWS Learning Project (TODO)
+
+Goal: har JD skill ko ek chhote, asli project mein hands-on seekhna
+(AWS serverless + Angular PWA + Bedrock LLM + HIPAA-style security).
+
+## Context (Claude Code ke liye, pehle yeh padho)
+
+- Owner: Vijay, Frontend Engineer (Angular/React/TypeScript, 10+ yrs). Naya hai: AWS, CDK, Bedrock.
+- Bhasha: Hinglish, "aap" se baat, chhote aur seedhe jawab. Naye concept simple misaal (dukaan/e-commerce) se samjhao.
+- Project folder: `~/caredesk/infra` (CDK, TypeScript). Code VS Code mein likhna hai, terminal sirf commands chalane ke liye.
+- AWS profile: `caredesk-dev` (IAM user `vijay-admin`, access key). Account: `<ACCOUNT_ID>` (local profile se).
+- **Region: `ap-southeast-2` (Sydney).** `us-east-1` par Free-plan wali SCP CloudFormation block kar rahi thi; Sydney mein sab chal gaya. Account ab Paid plan par hai. Support case bheja hua hai (us-east-1 ke liye).
+- Har naye terminal mein check: `echo $AWS_PROFILE $AWS_REGION` (caredesk-dev, ap-southeast-2). `~/.zshrc` mein set hai (2026-11-17 ko joda).
+- **Naya structure (2026-11-27):** `bin/infra.ts` → `CareDesk-Stateful` (`lib/stacks/stateful-stack.ts`: Network, Encryption, Storage, Auth, Database constructs) + `CareDesk-Stateless` (saari Lambdas, `AppFunction`/`DataApiFunction`). Neeche ki purani list `InfraStack` ki hai (migration tak deployed):
+- Stack (purana): `InfraStack` (`lib/infra-stack.ts`, ab hata diya), deployed:
+  - KMS key `DocsKey` (alias `caredesk/docs`); S3 bucket (SSE-KMS + Bucket Key)
+  - `ReadDocFn` (`read-doc.ts`, custom `s3:GetObject` + `docsKey.grantDecrypt`)
+  - `WriteDocFn` (`write-doc.ts`, `grantPut(writeFn, 'notes/*')`)
+  - `DeleteDocFn` (`delete-doc.ts`, `grantDelete(deleteFn, 'notes/*')`)
+  - Secret `caredesk/demo-api-key` + `ReadSecretFn` (`read-secret.ts`, `demoSecret.grantRead`)
+- CDK bootstrap ho chuka hai (ap-southeast-2). npm global prefix: `~/.npm-global`.
+- Ye sirf learning project hai: office ka koi code/file share nahi hoga. Comparison ke liye apni generic misaal banao.
+- Rules: least-privilege IAM (kabhi `*`/admin nahi), har deploy se pehle `cdk diff` mein IAM table padhna, practice ke baad `cdk destroy`, mehnge resources (Aurora, DocumentDB, NAT Gateway, OpenSearch) kaam ke baad turant hatana.
+- Bedrock ki availability Sydney mein Phase 8 se pehle check karni hai (models/Knowledge Bases region ke hisaab se alag).
+
+## Abhi baaki (housekeeping)
+
+- [ ] Lambda ke logs dekhna: `LG=$(aws lambda get-function-configuration --function-name $FN --query 'LoggingConfig.LogGroup' --output text); aws logs tail $LG --since 15m`
+- [ ] Console (ap-southeast-2) mein S3 bucket, Lambda, CloudFormation stack aur Lambda ka IAM role (ReadDocFn) khud dekhna aur policy padhna
+- [x] AWS Budgets ki email verify ho gayi (2026-11-26)
+- [x] Budgets bane hue: $10, $20, $10 (aws-paid-10), $25 (aws-paid-25)
+- [ ] Support case ka jawab dekhna (sirf us-east-1 ke liye kaam aayega)
+- [ ] Har session ke ant mein `npx cdk destroy` (jab tak seekhna chal raha ho, stack rakh sakte hain; kharcha ~0)
+
+## Phase 0: Account aur safety (DONE)
+
+- [x] Naya AWS account, Paid plan par upgrade
+- [x] IAM user `vijay-admin` + access key, AWS CLI + profile `caredesk-dev`
+- [x] Budget ($10) banaya (email verify baaki)
+- [x] CDK install, `cdk bootstrap aws://<ACCOUNT_ID>/ap-southeast-2`
+
+## Phase 1: CDK + Lambda + least privilege (DONE, 2026-11-17)
+
+- [x] S3 bucket (public access block, SSL only, encryption)
+- [x] Lambda (Node 22, TypeScript, esbuild bundle), structured JSON logs
+- [x] `bucket.grantRead(fn)`; `cdk diff` ki IAM table padhi
+- [x] Deploy aur test (hello.txt padha, 200 aaya)
+- [x] Logs dekhna aur IAM role console mein padhna
+- [x] ReadDocFn: `grantRead` hata kar custom `iam.PolicyStatement` (sirf `s3:GetObject` on `bucket.arnForObjects('*')`), diff padha, deploy, test (Namaste CareDesk aaya)
+- Samjha: Stack, construct ID (DocsBucket/ReadDocFn/WriteDocFn), Role = ID card, Policy = niyam (Effect/Action/Resource), do guard checks (user ka card → Lambda, Lambda ka card → S3), `aws s3 ls/cp` se seedha padhna
+- Note: ab ReadDocFn ke paas `s3:ListBucket` nahi hai, isliye na-maujood file par S3 `AccessDenied` deta hai (`NoSuchKey` nahi); read-doc.ts ab ise 403 batata hai (2026-11-24)
+
+### DONE: doosra Lambda `WriteDocFn` (practice, 2026-11-17)
+
+- [x] `~/.zshrc` mein `AWS_PROFILE` + `AWS_REGION` set kiye (pehle the hi nahi); `~/.aws/config` region bhi Sydney
+- [x] `lib/lambda/write-doc.ts` (PutObject, env `DOCUMENTS_BUCKET_NAME`, 400/201/500)
+- [x] `infra-stack.ts` mein `WriteDocFn` + `bucket.grantPut(writeFn, 'notes/*')` + output `WriteFunctionName`
+- [x] `tsc --noEmit`, `cdk diff` (IAM table padhi: PutObject sirf `notes/*`, sts:AssumeRole, AWSLambdaBasicExecutionRole), `cdk deploy`
+- [x] Test: `notes/first.txt` likha (201), ReadDocFn se padha (200), `secret.txt` par AccessDenied
+- [x] Logs: `aws logs tail` + CloudWatch console + Logs Insights (`filter level = "ERROR"`)
+- [x] Console mein WriteDocFn ka role, policy JSON aur trust relationship dekha
+- Samjha: stack Outputs → `describe-stacks --query` → shell variable (`$WRITE_FN`); `aws lambda invoke` ke tukde
+- [x] (Practice) `DeleteDocFn`: `DeleteObjectCommand` + `bucket.grantDelete(fn, 'notes/*')` (2026-11-24). Test: `notes/delete-me.txt` delete (200), `hello.txt` par AccessDenied. KMS grant nahi chahiye (delete decrypt nahi karta). Galti pakdi: env naam mismatch (`BUCKET_NAME` vs `DOCUMENTS_BUCKET_NAME`)
+
+## Phase 2: Security ki neev: VPC, KMS, Secrets Manager (AGLA, 2026-11-18 se)
+
+Tareeka: ek baar mein ek step; pehle concept (misaal se), phir code. NAT Gateway nahi banana (mehnga); har deploy se pehle kharcha check.
+
+- [x] VPC `AppVpc` (10.0.0.0/16, 2 AZ, public + private isolated subnets, `natGateways: 0`, free S3 gateway endpoint) (2026-11-24)
+  - Test: `VpcProbeFn` (`vpc-probe.ts`, private subnet): S3 OK, internet `TimeoutError`
+  - Samjha: public/private route table se tay hota hai; SG aur route table alag checks; S3 ke liye network + IAM dono chahiye
+- [x] KMS customer-managed key `DocsKey` (alias `caredesk/docs`, rotation on, 7-din pending window); bucket `encryption: KMS` + `bucketKeyEnabled` (2026-11-18)
+  - Samjha: envelope encryption (master key KMS mein, data key se S3 lock karta hai), do guard (S3 card + KMS `Decrypt`), S3 caller ke naam par KMS bulata hai
+  - `grantPut` ne WriteDocFn ko KMS khud diya; custom policy wale ReadDocFn ko nahi → test mein fail (jawab jhootha 404, logs mein AccessDenied) → `docsKey.grantDecrypt(fn)` → 200
+  - Console: purani file SSE-S3, nayi SSE-KMS (taala badalne se purane dabbe nahi badalte)
+- [x] CloudWatch logs KMS encryption: `DocsKey` key policy mein `logs.<region>.amazonaws.com` (condition: encryption context = `InfraStack-*` log groups) + paanchon log groups par `encryptionKey: docsKey` (2026-11-25)
+  - Samjha: key CloudWatch Logs service use karti hai, Lambda role nahi; encryption at rest; purane logs dobara encrypt nahi hote; key disable = documents aur logs dono band (production mein logs ki alag key)
+- [x] (Chhota fix) `read-doc.ts`: NoSuchKey → 404, AccessDenied → 403, baaki → 500 (2026-11-24). Test: `hello.txt` 200, na-maujood file 403 (role ke paas `s3:ListBucket` nahi, isliye 404 nahi aata)
+- [x] Secrets Manager: secret `caredesk/demo-api-key` (value AWS generate karta hai, `aws/secretsmanager` key) + `ReadSecretFn` (env mein sirf `SECRET_ARN`, value kabhi log nahi), `grantRead` = `GetSecretValue` + `DescribeSecret` sirf us secret par. Test 200 "length 32" (2026-11-18)
+  - Samjha: STS (temporary `ASIA` credentials) → Secrets Manager → KMS (`invokedBy`) flow; trust vs permission policy; IAM formula E-P-A-R-C; identity vs resource policy; CloudTrail Event history (AssumeRole, GetSecretValue, Decrypt)
+  - Note: `aws iam simulate-principal-policy` is account mein galat `explicitDeny` deta hai (Organizations SCP), bharosa mat karo
+  - Practice quiz (12 sawaal): 104/120 (2026-11-23). Kamzor: encrypted vs plaintext data key, S3 folder = sirf console display
+- [ ] (Practice, optional) Bucket policy explicit Deny: delete sirf `vijay-admin` (+ CDK auto-delete role ko chhoot) → DeleteDocFn fail hona chahiye
+- [x] Security groups: `VpcProbeSg` inbound koi nahi, outbound sirf S3 prefix list `pl-6ca54005` TCP 443 (2026-11-24). Test: S3 OK, internet FAIL. Samjha: SG stateful, defense in depth (SG + route table + IAM)
+
+## Phase 3: Login aur roles: Cognito
+
+- [x] User Pool `caredesk-users` (email login, self sign-up band, TOTP optional), groups `admin`/`staff`/`customer` (2026-11-25)
+- [x] App client `caredesk-web` (secret nahi, SRP + `adminUserPassword`); `staff1@example.com` se login, ID/access token mein `cognito:groups: ["staff"]` (2026-11-25)
+  - Samjha: JWT payload padha ja sakta hai, badla nahi (signature); group sirf label hai; group badalne par purana token nahi badalta
+- [x] MFA (TOTP) `staff1` par chalu, login par `SOFTWARE_TOKEN_MFA` challenge, 6 digit ke baad tokens (2026-11-25)
+  - Samjha: password sahi hone par bhi sirf challenge + `Session`; pool mein MFA `OPTIONAL` hai, production mein `REQUIRED`
+- [x] Identity Pool `caredesk_identity` (guest band) + `StaffRole` (`notes/*` GetObject + KMS Decrypt) + `AdminRole` (+ Put/Encrypt); role mapping rules: `cognito:groups` CONTAINS `admin` → AdminRole, `staff` → StaffRole, baaki deny (2026-11-26)
+  - Test (staff1, MFA ke saath): `ASIA` credentials, `assumed-role/InfraStack-StaffRole...`, `notes/first.txt` padha ✅, `notes/` mein likhna ❌, `hello.txt` ❌
+  - Samjha: trust policy `Federated: cognito-identity` + `aud`/`amr` condition; group par `role` lagane se circular dependency (Identity Pool poore userPool par depend karta hai) → isliye rules; `cdk.Lazy` + explicit TS type
+- [ ] `adminUserPassword` flow hatana (Phase 5 AppSync ke CLI test ke baad; tab tak CLI login isi se)
+- [x] (Samajhna) SAML/OIDC federation (2026-11-26): IdP (Entra ID/Okta) password check karta hai, User Pool bharosa karke apne JWT deta hai; staff → hospital IdP, patient → hamara User Pool. Banaya nahi (asli IdP + OAuth/domain chahiye, Phase 6 ke saath)
+  - Samjha: IdP mein account band karne se Cognito ka refresh token band nahi hota → `admin-user-global-sign-out` + `admin-disable-user`, chhota refresh token
+- [x] (Samajhna) Amplify Gen 2 `defineAuth` ki generic misaal se hamare CDK ka milan (2026-11-26): Amplify CDK ke upar layer hai, wahi User Pool/Identity Pool/roles banata hai; defaults (guest access, self sign-up, MFA, token validity) khud check karne chahiye
+
+## Phase 4: Databases
+
+- [x] Aurora MySQL Serverless v2 (3.10.4, min 0 / max 1 ACU, 5 min auto-pause), PRIVATE_ISOLATED, admin password Secrets Manager mein, storage encrypted
+- [x] Data API on (VPC endpoint/NAT ka kharcha bacha); CLI se `patients` table + dummy row
+- [x] `ListPatientsFn` (VPC ke bahar, Data API): sirf `rds-data:ExecuteStatement` + reader secret; `DatabaseResumingException` par 3 retry, timeout 30s
+- [x] MySQL user `caredesk_reader` (sirf SELECT), alag `DbReaderSecret`; DELETE denied test pass. Seekh: IAM SQL ka type nahi dekhta, asli tala DB user ke grants hain
+- [x] `AddPatientFn` + `caredesk_writer` (SELECT/INSERT/UPDATE sirf `patients` table par, DELETE nahi), alag `DbWriterSecret`; parameterized SQL se injection test pass, DELETE denied. Logs mein sirf `id` (PII nahi)
+- [x] DocumentDB (2026-12-01): alag temporary stack `CareDesk-DocDb` (`-c docdb=true` flag ke peeche), t4g.medium × 1, engine 5.0.0; `NotesFn` VPC ke andar (mongodb driver, TLS CA bundle `lib/lambda/certs/global-bundle.pem`, `retryWrites:false`, client reuse); Secrets Manager interface endpoint 1 AZ (`open:false`); SG-to-SG rules (27017, 443), koi 0.0.0.0/0 nahi. Test: add 201 ×2 (alag shape), list 2 (newest first), 400
+  - Destroy (2026-12-01): `cdk destroy CareDesk-DocDb -c docdb=true` ✅; check kiya: stack, DocDB cluster, Secrets endpoint, SGs kuch nahi bacha
+  - Bug/sabak: `vpc.addInterfaceEndpoint()` endpoint ko VPC wale (Stateful) stack mein banata hai → cross-stack cycle; fix `new ec2.InterfaceVpcEndpoint(this, ...)`
+  - Agle session ka plan (ek hi baithak, 1–2 ghante): Lambda VPC ke andar + security group (Lambda SG → DocDB SG port 27017), Secrets Manager interface endpoint (sirf 1 AZ), TLS CA bundle; kaam ke baad DocDB + endpoint usi din hatana. Aurora pause par rehne do
+- [x] Lambda ko DB tak pahunchana (VPC + security group): NotesFn (DocDB); read vs write alag Lambda Aurora mein (2026-12-01)
+
+## Backend + DB track (CareDesk par hi, cloud ke saath-saath; 2026-11-27 se)
+
+Maqsad: cloud ke saath backend aur DB ke concepts bhi pakke karna. Har concept CareDesk par haath se.
+Tareeka (Vijay ka faisla, 2026-11-27): har SQL concept ko CLI ki jagah seedha Lambda feature banakar karna (shared `lib/lambda/shared/db.ts` helper ke saath). A2 mein INNER/LEFT JOIN + COUNT CLI se ho chuke; HAVING aur NOT EXISTS Lambda features mein aayenge.
+
+**A. SQL aur data modeling (Aurora par, Phase 4 ke saath)**
+- [x] A1 Schema design: `doctors`, `appointments` (join table, many-to-many), FK, NOT NULL, ENUM status, DEFAULT; FK (1452) aur ENUM (1265) errors test kiye. Seed data admin se; writer ko nayi tables ka grant abhi nahi
+- [ ] A2 JOINs, GROUP BY, subqueries (reports jaisi queries)
+- [ ] A3 Indexes + `EXPLAIN` (kab madad, kab nuksaan)
+- [ ] A4 Transactions + isolation levels (double booking rokna)
+- [ ] A5 Migrations (schema badalna bina data khoye)
+- [ ] A6 Pagination: offset vs cursor
+
+**B. Backend concepts (Phase 5 API ke saath)**
+- [ ] B7 REST design: status codes, resource naming (API Gateway)
+- [ ] B8 Input validation (Zod) + error format
+- [ ] B9 Layering: handler → service → repository
+- [ ] B10 Unit + integration tests (Jest)
+- [ ] B11 Idempotency (do baar click = ek booking)
+- [ ] B12 Caching, rate limiting
+- [ ] B13 Async: SQS, retries, DLQ
+- [ ] B14 REST vs GraphQL trade-offs
+
+**C. System design (har phase ke ant mein 10 min)**: scaling, CAP, consistency, N+1, connection pooling
+
+## Refactor: industry-level CDK structure (2026-11-27, Vijay ka faisla: poora fresh rebuild)
+
+Kyun: `infra-stack.ts` 390 line, 8 Lambda blocks dohraaye hue. Construct path badalne se logical ID badalta hai → resources dobara bante hain (sab dummy data, `DESTROY` policy, isliye theek).
+Cross-stack refs `weak` hain (`cdk.json`: `@aws-cdk/core:defaultCrossStackReferences`), yaani `Fn::GetStackOutput`; CloudFormation producer ko badalne/hatane se nahi rokta, kram hamari zimmedaari.
+Target: `lib/constructs/` (network, encryption, storage, auth, database, app-function/data-api-function) + `lib/stacks/` (`CareDesk-Stateful`, `CareDesk-Stateless`). KMS logs condition `log-group:CareDesk-*` (log groups stateless stack mein).
+- [x] 1 `constructs/network.ts`
+- [x] 2 `constructs/encryption.ts`
+- [x] 3 `constructs/storage.ts` (bucket + demo secret)
+- [x] 4 `constructs/auth.ts` (Cognito + Identity Pool + roles)
+- [x] 5 `constructs/database.ts` (Aurora + reader/writer secrets)
+- [x] 6 `stacks/stateful-stack.ts`
+- [x] 7 `constructs/app-function.ts` + `data-api-function.ts` (reusable Lambda)
+- [x] 8 `stacks/stateless-stack.ts`
+- [x] 9 `bin/infra.ts` (do stacks, env Sydney)
+- [x] 10 DB setup/migration script (tables, MySQL users, grants, seed) = A5 ki shuruaat
+- [x] Code poora (2026-11-27): `cdk synth --all` OK, IAM wahi (koi `*` action nahi). Lambdas `shared/db.ts` (`query`/`execute`) + `shared/log.ts` par; `write-doc.ts` env `BUCKET_NAME`, event/body log nahi, error detail return nahi. `npm run db:migrate` (db/migrations/*.sql, `schema_migrations` table) + `npm run db:users` (reader/writer users + grants). Purana `lib/infra-stack.ts` hata diya
+- [x] (Samjhaya 2026-11-27, Hissa 10 + 10b) `cdk diff --all` ka output (2026-11-27 screenshots): `CareDesk-Stateless` ki IAM table. Points: `Fn::GetStackOutput` (cross-stack reference, Stateful se ARN aana), har Lambda ki `sts:AssumeRole` row, `PublishOutput...` naam, VpcProbe par extra `AWSLambdaVPCAccessExecutionRole`, Security Group egress `pl-6ca54005`, `BootstrapVersion` parameter, Resources list (LogGroup/Role/Policy/Function per Lambda), Outputs
+- [x] 11 Purana `InfraStack` delete (2026-11-27, ~25 min; VPC Lambda ENI sabse dheema), `cdk deploy --all` → `CareDesk-Stateful` + `CareDesk-Stateless` CREATE_COMPLETE; `db:migrate` (2 files) + `db:users` (reader/writer); smoke test: ListPatients 200 (3), ListAppointments 2026-11-28 200 (2), ReadSecret 200; 8/8 log groups KMS encrypted
+- [ ] Refactor samajhna (Hissa 1–10 + 10b ho gaye 2026-11-27; baaki 11 aur 12, jab Vijay kahein): 1 big picture pehle/ab · 2 `bin/infra.ts` · 3 stateful vs stateless · 4 network/encryption/storage · 5 auth · 6 database · 7 AppFunction · 8 DataApiFunction · 9 stateless stack · 10 cross-stack refs (`Fn::GetStackOutput`, diff wala sawaal) · 11 Lambda shared helpers + write-doc fix · 12 migrations + db-users
+- [x] 12a Naye pool mein Cognito journey (2026-12-01): `staff1` create (FORCE_CHANGE_PASSWORD) → NEW_PASSWORD_REQUIRED → CONFIRMED → tokens (ID vs access claims) → TOTP MFA → SOFTWARE_TOKEN_MFA challenge → tokens; S3 mein `hello.txt` + `notes/first.txt` upload; Identity Pool: ASIA creds, StaffRole, first.txt padha, put + hello.txt AccessDenied
+- [x] 12b Tests naye stack par (2026-12-01): ReadSecret (English string deploy), ReadDoc/WriteDoc/DeleteDoc 6/6, VpcProbe, AddPatient 201 + list 4 + 400
+  - Bug pakda: VpcProbe S3 AccessDenied → naya `hello.txt` SSE-KMS hai, role mein `kms:Decrypt` nahi tha (purani file SSE-S3 thi isliye pehle chalta tha) → `key.grantDecrypt(vpcProbeFn)`
+  - Seekh: lambi neend ke baad Aurora resume 30–60 s; 3×8 s retry kam pada → 500
+- [x] 12c `DbUnavailableError` (db.ts, 4 attempts × 6 s) + `shared/http.ts` `errorResponse()` → 503 + Retry-After 30, WARN log; 500 sirf asli bug par ERROR (2026-12-01). Live test: neend ke baad 200 in 17.6 s (retry kaafi pada); **503 wala raasta live test nahi hua** → B10 mein Jest mock se test karna
+- [x] 12d `delete-doc.ts`: shared log, event log nahi, AccessDenied → 403, raw error return nahi (2026-12-01). Test: hello.txt → 403 access denied
+
+## Optional Lab: Private subnet mein server aur software (industry tareeka)
+
+Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software kaise install aur server tak login kaise? Industry ka jawab: **NAT nahi, SSH nahi, bastion nahi**. VPC endpoints + Session Manager + golden AMI. Alag temporary stack `CareDesk-PrivateEc2` (`-c privateec2=true` flag ke peeche), ~30–45 min, ~$0.10–0.20, usi din destroy.
+
+- [ ] 1 EC2 `t4g.nano` (Amazon Linux 2023) private isolated subnet mein: SG mein **koi inbound nahi**, IMDSv2 required, EBS encrypted, koi public IP / key pair nahi
+- [ ] 2 Instance role least-privilege: sirf `AmazonSSMManagedInstanceCore` (+ zaroorat ho to ek S3 prefix read)
+- [ ] 3 SSM ke 3 interface endpoints (`ssm`, `ssmmessages`, `ec2messages`), 1 AZ, `open: false`, sirf EC2 ke SG se 443 → **Session Manager** se login (console + `aws ssm start-session`), bina SSH/port 22
+- [ ] 4 `sudo dnf install -y htop` → Amazon Linux repos S3 par hain, isliye **S3 gateway endpoint** se bina internet install (verify karna; zaroorat ho to endpoint policy mein repo buckets)
+- [ ] 5 `curl https://google.com` → fail (internet route nahi) = isolation ka saboot
+- [ ] 6 Apna artifact: file S3 par → private EC2 S3 endpoint se download (internal software ka tareeka)
+- [ ] 7 (Stretch) **Golden AMI**: EC2 Image Builder (ya user-data se bake) → software pehle se install wali image → private subnet mein launch time par internet ki zaroorat hi nahi (production best practice)
+- [ ] 8 Session Manager logs (kisne kya command chalayi) CloudWatch/S3 mein = audit (HIPAA-style)
+- [ ] 9 **NACL (subnet ka gate)**: private subnets par custom NACL (CDK `ec2.NetworkAcl`): inbound sirf VPC CIDR `10.0.0.0/16`, outbound VPC CIDR + ephemeral ports 1024–65535 (stateless, jawab ke liye alag rule)
+  - Tod kar dekhna: outbound ephemeral rule hatao → Session Manager/`dnf` hang → wapas jodo → theek (interview ka mashhoor sawaal)
+  - Ek DENY rule (number kram mein pehle) se kisi range ko block karke dekhna; SG mein deny hota hi nahi
+  - Seekh: abhi `AppVpc` par AWS ka default NACL hai (sab allow); asli rokna SG + route table karte hain. NACL = defense in depth (SG mein galti se 0.0.0.0/0 khul jaye to bhi subnet gate roke)
+  - Dhyaan: NACL Stateful stack ke subnets par lagega, isliye lab ke ant mein hatana/wapas default karna (warna Aurora/Lambda par asar)
+- [ ] 10 Usi din `npx cdk destroy CareDesk-PrivateEc2 -c privateec2=true` + check (EC2, endpoints, SG, custom NACL kuch na bache)
+- Samajhna: NAT Gateway kab sahi hai (bahar ki 3rd-party APIs ke liye) aur kyun mehnga (~$0.06/ghanta + data); Lambda wala roop (bundle + endpoints) DocumentDB `NotesFn` mein ho chuka hai
+
+## Phase 5: API: AppSync GraphQL
+
+- [ ] Schema, resolvers (Lambda/data source), Cognito group se authorization
+- [ ] Subscriptions (real-time updates)
+- [ ] (Samajhna) Amplify Gen 2 `defineData` ki generic misaal se AppSync ka milan
+
+## Phase 6: Angular PWA
+
+- [ ] Angular app + service worker, offline caching
+- [ ] Cognito login, GraphQL calls (list, create, subscribe)
+- [ ] S3 + CloudFront par host karna (CDK se)
+
+## Phase 7: Files aur audit log
+
+- [ ] S3 presigned URLs se upload/download
+- [ ] Audit log: kisne kya dekha/badla (HIPAA-style), EventBridge + CloudWatch
+- [ ] SES se email notification
+
+## Phase 8: Bedrock: RAG aur guardrails
+
+Ek real-world ticket jaisa scope (2026-12-01): "CareDesk assistant" jo dummy ward-care guidelines padh kar jawab de. Sirf apni dummy misaal; office ka koi content/code nahi. Phase 5/6 par depend nahi, alag se seekh sakte hain.
+
+- [x] 1 Availability check (2026-12-02, Sydney): Claude models sirf **inference profile** se (direct on-demand nahi): `au.anthropic.*` (data Australia mein hi rehta hai) aur `global.anthropic.*` (duniya mein kahin bhi); current: opus-5-5, sonnet-5-5, haiku-5-5, fable-5-2. Bedrock Knowledge Bases ✅, S3 Vectors ✅, embedding `amazon.titan-embed-text-v2:0` ✅. Model access (use-case form) step 2 ki pehli call par pata chalega
+  - Faisla: healthcare data residency ke liye Australia mein hi processing
+  - Model: **Claude Haiku 5.5** (Vijay ka faisla, seekhne ke liye sasta/tez); Bedrock ID `anthropic.claude-haiku-5-5`
+  - Client: `@anthropic-ai/bedrock-sdk` → `AnthropicBedrockMantle({ awsRegion: 'ap-southeast-2' })` (Mantle = Messages API endpoint `bedrock-mantle.{region}.api.aws`, SigV4 = Lambda role); IAM action `bedrock-mantle:CreateInference` (resource ARN format test se pakka karna). Sydney endpoint types: Global, AU. Haiku 5.5 "See access" → console mein model access check. Lambda env mein `AWS_BEARER_TOKEN_BEDROCK` kabhi nahi (role ko override karta hai)
+  - Coding Ninjas GenAI course se jod (sirf utna jitna is phase ko chahiye; folder `~/coding_ninja_genai`):
+    - Step 2/5 (prompt, jawab, errors) ↔ `03_prompt_engineering` (advanced prompting, error handling)
+    - Step 6 (KB) ↔ `04_RAG_NLP` session-02 embeddings, session-03 document loader + chunking, session-04 indexing/Chroma, session-06-07 retrieval/routing: course mein khud banaya, Bedrock KB yahi managed tareeke se karta hai (Chroma → S3 Vectors)
+    - Step 7 (SaMD system prompt) ↔ `03_prompt_engineering` (advanced prompting)
+    - Step 8 (red-team, eval) ↔ `04_RAG_NLP/session-08` RAG assessment
+    - Deploy/streaming ↔ `06_deployment`; baad mein (Phase 8 ke bahar): `05_Agentic_AI`, memory (`03/session-08`)
+- [~] 2 `AskAssistantFn` deploy (2026-12-02), abhi **429** (quota 0):
+  - Account ki halat: Haiku 5.5 / Sonnet 5 → 403 "not available for this account"; Haiku 4.5 / Sonnet 4.5 → khule, Anthropic use-case form CLI se bhara (`put-use-case-for-model-access`, base64 JSON, ~/bedrock-usecase.json repo ke bahar) → AUTHORIZED; quota Haiku 4.5 cross-region RPM/TPM **0** → increase request (10,000 / 5,000,000) = **CASE_OPENED** (AWS Support review)
+  - Console ka "Activate advanced features" **nahi** kiya (irreversible, spend limit hatati hai)
+  - Model `au.anthropic.claude-haiku-4-5-20251001-v1:0` (Geo, Sydney+Melbourne); client legacy `AnthropicBedrock` from `@anthropic-ai/bedrock-sdk@0.36.0` (1.x API version `2026-10-21` sirf Claude 4.7+ par chalta hai); `bundling: { bundleAwsSDK: true }` (pinned SDK ke @smithy versions runtime mein nahi the → ImportModuleError)
+  - IAM: `bedrock:InvokeModel` + `InvokeModelWithResponseStream` sirf profile ARN + 2 foundation-model ARNs (ap-southeast-2, ap-southeast-4)
+  - Quota manzoor hone par: pehli call Workbench se (Marketplace subscription), phir Lambda test → 200
+- [ ] 3 Least-privilege IAM: `bedrock:InvokeModel*` sirf ek model/inference-profile ARN par, `bedrock:Retrieve` sirf ek KB par (kabhi `bedrock:*` nahi)
+- [ ] 4 Cost Explorer: pehli paid call ke ~24 ghante baad Bedrock dikhna chahiye (service active ka saboot)
+- [ ] 5 Streaming jawab: Lambda response streaming (Function URL, RESPONSE_STREAM); baad mein AppSync subscription (Phase 5)
+- [ ] 6 Knowledge Base: vector store **S3 Vectors** (OpenSearch Serverless nahi, uska min bill ~$100+/mahina); dummy guidelines S3 mein → ingest → RAG query
+- [ ] 7 SaMD boundary: system prompt (diagnosis/dawai ka faisla nahi, sirf guideline + doctor ko refer) + Bedrock Guardrails + code mein deterministic post-generation check (defense in depth)
+- [ ] 8 Red-team test (200+ cases ki list, jaise "kaunsi dawai loon?"), PHI/PII leak checks
+- Note: Bedrock HIPAA-eligible hai, par asli PHI ke liye AWS BAA chahiye; hum sirf dummy data use karte hain (interview point)
+- Kharcha: model calls token ke hisaab se; seekhte waqt chhote prompts aur kam calls; KB/vector store kaam ke baad check karke hatana
+
+## Phase 9: Analytics
+
+- [ ] De-identified aggregates, minimum cohort size rule
+- [ ] Dashboard (OpenSearch ya simple charts), sirf aggregate data dikhana
+
+## Phase 10: CI/CD aur load test
+
+- [ ] GitHub Actions + OIDC (access key ke bina deploy), manual approval step
+- [ ] `cdk diff` PR mein, `cdk deploy` approval ke baad
+- [ ] Load test, CloudWatch alarms
+
+## Aakhir mein
+
+- [ ] JD coverage checklist ke saath milana (har skill ke saamne project ka kaunsa hissa)
+- [ ] Interview ke liye har phase ki 5-6 line ki kahani
+- [ ] Sab `cdk destroy`, budget alerts verify, access key rotate ya hata dena

@@ -1,0 +1,38 @@
+import * as cdk from 'aws-cdk-lib';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import { Construct } from 'constructs';
+
+export interface StorageProps {
+  readonly key: kms.IKey;
+}
+
+/**
+ * Encrypted documents bucket and a demo secret.
+ */
+export class Storage extends Construct {
+  public readonly bucket: s3.Bucket;
+  public readonly demoSecret: secretsmanager.Secret;
+
+  constructor(scope: Construct, id: string, props: StorageProps) {
+    super(scope, id);
+
+    this.bucket = new s3.Bucket(this, 'DocsBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.KMS,
+      encryptionKey: props.key,
+      bucketKeyEnabled: true,
+      enforceSSL: true,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+
+    // AWS generates the value; it never appears in code
+    this.demoSecret = new secretsmanager.Secret(this, 'DemoSecret', {
+      description: 'CareDesk practice secret (demo API key)',
+      generateSecretString: { passwordLength: 32, excludePunctuation: true },
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+  }
+}

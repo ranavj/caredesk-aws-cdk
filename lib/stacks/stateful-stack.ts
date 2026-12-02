@@ -1,0 +1,58 @@
+import * as cdk from 'aws-cdk-lib';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as rds from 'aws-cdk-lib/aws-rds';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import { Construct } from 'constructs';
+import { Auth } from '../constructs/auth';
+import { Database } from '../constructs/database';
+import { Encryption } from '../constructs/encryption';
+import { Network } from '../constructs/network';
+import { Storage } from '../constructs/storage';
+
+export interface StatefulStackProps extends cdk.StackProps {
+  /** Log groups starting with this prefix may use the KMS key (covers both stacks). */
+  readonly logGroupPrefix: string;
+}
+
+/**
+ * Long-lived resources that hold data or identity: network, key, bucket, users, database.
+ * Changes here are rare and reviewed carefully.
+ */
+export class StatefulStack extends cdk.Stack {
+  public readonly vpc: ec2.IVpc;
+  public readonly key: kms.IKey;
+  public readonly bucket: s3.IBucket;
+  public readonly demoSecret: secretsmanager.ISecret;
+  public readonly cluster: rds.IDatabaseCluster;
+  public readonly readerSecret: secretsmanager.ISecret;
+  public readonly writerSecret: secretsmanager.ISecret;
+
+  constructor(scope: Construct, id: string, props: StatefulStackProps) {
+    super(scope, id, props);
+
+    const network = new Network(this, 'Network');
+    const encryption = new Encryption(this, 'Encryption', { logGroupPrefix: props.logGroupPrefix });
+    const storage = new Storage(this, 'Storage', { key: encryption.key });
+    const auth = new Auth(this, 'Auth', { bucket: storage.bucket, key: encryption.key });
+    const database = new Database(this, 'Database', { vpc: network.vpc });
+
+    this.vpc = network.vpc;
+    this.key = encryption.key;
+    this.bucket = storage.bucket;
+    this.demoSecret = storage.demoSecret;
+    this.cluster = database.cluster;
+    this.readerSecret = database.readerSecret;
+    this.writerSecret = database.writerSecret;
+
+    new cdk.CfnOutput(this, 'BucketName', { value: storage.bucket.bucketName });
+    new cdk.CfnOutput(this, 'UserPoolId', { value: auth.userPool.userPoolId });
+    new cdk.CfnOutput(this, 'WebClientId', { value: auth.webClient.userPoolClientId });
+    new cdk.CfnOutput(this, 'IdentityPoolId', { value: auth.identityPool.identityPoolId });
+    new cdk.CfnOutput(this, 'DbClusterArn', { value: database.cluster.clusterArn });
+    new cdk.CfnOutput(this, 'DbSecretArn', { value: database.adminSecret.secretArn });
+    new cdk.CfnOutput(this, 'ReaderSecretArn', { value: database.readerSecret.secretArn });
+    new cdk.CfnOutput(this, 'WriterSecretArn', { value: database.writerSecret.secretArn });
+  }
+}
