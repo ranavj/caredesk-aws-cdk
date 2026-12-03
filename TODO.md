@@ -220,11 +220,23 @@ Ek real-world ticket jaisa scope (2026-12-01): "CareDesk assistant" jo dummy war
   - Model `au.anthropic.claude-haiku-4-5-20251001-v1:0` (Geo, Sydney+Melbourne); client legacy `AnthropicBedrock` from `@anthropic-ai/bedrock-sdk@0.36.0` (1.x API version `2026-10-21` sirf Claude 4.7+ par chalta hai); `bundling: { bundleAwsSDK: true }` (pinned SDK ke @smithy versions runtime mein nahi the → ImportModuleError)
   - IAM: `bedrock:InvokeModel` + `InvokeModelWithResponseStream` sirf profile ARN + 2 foundation-model ARNs (ap-southeast-2, ap-southeast-4)
   - Quota manzoor hone par: pehli call Workbench se (Marketplace subscription), phir Lambda test → 200
+  - Titan Text Embeddings V2 on-demand RPM (L-26C560CE): applied **0**, AWS default 6,000, **Not adjustable** (naye account ki rok, Service Quotas form nahi chalta) → 2026-12-02 Haiku RPM wale Support case mein reply bheja (100 maanga). KB (step 6) isi par ruka hai
+  - Seekh: RPM = calls/min, TPM = tokens/min; call shuru par `max_tokens` reserve hota hai, Claude 3.7+ ke output tokens 5x gine jaate hain → hamari call ~1,650 tokens, isliye TPM pehle rokega
 - [ ] 3 Least-privilege IAM: `bedrock:InvokeModel*` sirf ek model/inference-profile ARN par, `bedrock:Retrieve` sirf ek KB par (kabhi `bedrock:*` nahi)
 - [ ] 4 Cost Explorer: pehli paid call ke ~24 ghante baad Bedrock dikhna chahiye (service active ka saboot)
 - [ ] 5 Streaming jawab: Lambda response streaming (Function URL, RESPONSE_STREAM); baad mein AppSync subscription (Phase 5)
 - [ ] 6 Knowledge Base: vector store **S3 Vectors** (OpenSearch Serverless nahi, uska min bill ~$100+/mahina); dummy guidelines S3 mein → ingest → RAG query
 - [ ] 7 SaMD boundary: system prompt (diagnosis/dawai ka faisla nahi, sirf guideline + doctor ko refer) + Bedrock Guardrails + code mein deterministic post-generation check (defense in depth)
+  - [x] 7a Guardrail (2026-12-03): `lib/constructs/assistant-guardrail.ts` (L1 `CfnGuardrail` + `CfnGuardrailVersion`, L2 sirf alpha package mein), Stateless stack mein; outputs `GuardrailId`, `GuardrailVersion` (abhi **3**)
+    - Policies: denied topics `MedicationAdvice`, `Diagnosis`; content filters HIGH (PROMPT_ATTACK sirf input); PII EMAIL/PHONE `ANONYMIZE`; regex `MedicareNumber` `BLOCK`; ek neutral blocked message
+    - Test `ApplyGuardrail` CLI se (model/quota ke bina): paracetamol → BLOCKED (MedicationAdvice); aam sawaal → NONE; phone → `{PHONE}`; Medicare → BLOCKED
+    - Seekh: PII mein sirf `action` dene se masking **sirf output** par chali; input ke liye `inputAction`/`inputEnabled` saaf likhne pade. Built-in PHONE Australian number pakadta hai (alag regex faltu tha, double mask banata tha)
+    - Seekh: `CfnGuardrailVersion` photo hai; Guardrail badalne par `description` badlo → version replace (naya number, purana hat jaata hai)
+    - Seekh: zsh mein `GID`/`UID` reserved variables hain (`GR_ID` use kiya)
+  - [x] 7b Tests pass (2026-12-03): Diagnosis → BLOCKED; prompt attack → PROMPT_ATTACK HIGH BLOCKED; OUTPUT par dose wala jawab → MedicationAdvice BLOCKED (model bina pooche bhi dose bata sakta hai, isliye output check zaroori)
+  - [~] 7c `AskAssistantFn` se joda (2026-12-03): code mein `ApplyGuardrail` INPUT → Claude (masked sawaal) → OUTPUT; IAM `bedrock:ApplyGuardrail` sirf is guardrail ARN par; env `GUARDRAIL_ID`/`GUARDRAIL_VERSION`; guardrail na mile to 503 (fail closed); blocked → 200 + `blocked: true`; logs mein sawaal ka text nahi
+    - Live: paracetamol → 200 blocked (quota 0 par bhi, model bulaya hi nahi); aam sawaal → 429 (guardrail paar, model quota 0)
+    - Baaki: quota milne par aam sawaal → 200 jawab, aur OUTPUT check ka live test
 - [ ] 8 Red-team test (200+ cases ki list, jaise "kaunsi dawai loon?"), PHI/PII leak checks
 - Note: Bedrock HIPAA-eligible hai, par asli PHI ke liye AWS BAA chahiye; hum sirf dummy data use karte hain (interview point)
 - Kharcha: model calls token ke hisaab se; seekhte waqt chhote prompts aur kam calls; KB/vector store kaam ke baad check karke hatana

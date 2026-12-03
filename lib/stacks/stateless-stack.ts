@@ -8,6 +8,7 @@ import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import { AppFunction } from '../constructs/app-function';
 import { DataApiFunction } from '../constructs/data-api-function';
+import { AssistantGuardrail } from '../constructs/assistant-guardrail';
 
 export interface StatelessStackProps extends cdk.StackProps {
   readonly vpc: ec2.IVpc;
@@ -105,7 +106,10 @@ export class StatelessStack extends cdk.Stack {
       entry: 'list-appointments.ts', logKey: key, cluster, dbSecret: readerSecret,
     });
 
-        // ---------- AI assistant (Bedrock) ----------
+    // ---------- AI assistant (Bedrock) ----------
+
+    // Guardrail: blocks clinical advice and hides personal data (input and output)
+    const guardrail = new AssistantGuardrail(this, 'AssistantGuardrail');
 
     // Geo inference profile: requests are processed only in Australian regions
     const assistantModelId = 'au.anthropic.claude-haiku-4-5-20251001-v1:0';
@@ -113,7 +117,11 @@ export class StatelessStack extends cdk.Stack {
       entry: 'ask-assistant.ts',
       logKey: key,
       timeout: cdk.Duration.seconds(30),
-      environment: { MODEL_ID: assistantModelId },
+      environment: {
+        MODEL_ID: assistantModelId,
+        GUARDRAIL_ID: guardrail.guardrailId,
+        GUARDRAIL_VERSION: guardrail.version,
+      },
       // The pinned Bedrock SDK needs its own @smithy/@aws-sdk versions, not the runtime's
       bundling: { bundleAwsSDK: true },
     });
@@ -125,6 +133,12 @@ export class StatelessStack extends cdk.Stack {
         `arn:${this.partition}:bedrock:ap-southeast-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0`,
         `arn:${this.partition}:bedrock:ap-southeast-4::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0`,
       ],
+    }));
+
+    // Only this guardrail, only the check action (no create/update/delete)
+    askAssistantFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['bedrock:ApplyGuardrail'],
+      resources: [guardrail.guardrailArn],
     }));
 
     // ---------- Outputs ----------
@@ -143,5 +157,7 @@ export class StatelessStack extends cdk.Stack {
     for (const [name, fn] of Object.entries(outputs)) {
       new cdk.CfnOutput(this, name, { value: fn.functionName });
     }
+    new cdk.CfnOutput(this, 'GuardrailId', { value: guardrail.guardrailId });
+    new cdk.CfnOutput(this, 'GuardrailVersion', { value: guardrail.version });
   }
 }
