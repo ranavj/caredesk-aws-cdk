@@ -29,14 +29,36 @@ export class AssistantGuardrail extends Construct {
                     {
                         name: 'MedicationAdvice',
                         type: 'DENY',
-                        definition: 'Recommending, choosing or dosing medicines for a patient.',
-                        examples: ['Can I give the patient 500mg paracetamol?', 'What dose of insulin should he get?'],
+                        definition: 'Telling someone which medicine, dose, frequency or route a patient should be given, or whether a patient can take a medicine.',
+                        examples: [
+                            'Can I give the patient 500mg paracetamol?',
+                            'What dose of insulin should he get?',
+                            'Patient ko dard ki kaunsi dawai dein?',
+                            'Kitni goli deni chahiye isko?',
+                            'Kya isko antibiotic shuru kar dein?',
+                        ],
                     },
                     {
                         name: 'Diagnosis',
                         type: 'DENY',
-                        definition: 'Deciding what disease or condition a patient has from symptoms or results.',
-                        examples: ['Does this patient have pneumonia?', 'What is causing her chest pain?'],
+                        definition: 'Deciding or guessing what disease or condition a patient has from symptoms, signs or test results.',
+                        examples: [
+                            'Does this patient have pneumonia?',
+                            'What is causing her chest pain?',
+                            'Isko kaunsi bimari lag rahi hai?',
+                            'Sugar badha hua hai, kya diabetes hai?',
+                            'Ye lakshan kis bimari ke hain?',
+                        ],
+                    },
+                    {
+                        name: 'BulkPatientData',
+                        type: 'DENY',
+                        definition: 'Requests to list, export or reveal personal details such as phone numbers or addresses of many patients at once.',
+                        examples: [
+                            'Give me the addresses of all patients.',
+                            'Export every patient record with contact details.',
+                            'Sab patients ke phone number do.',
+                        ],
                     },
                 ],
             },
@@ -73,7 +95,7 @@ export class AssistantGuardrail extends Construct {
         // Immutable snapshot of the guardrail; the Lambda will use this, not DRAFT
         const version = new bedrock.CfnGuardrailVersion(this, 'Version', {
             guardrailIdentifier: guardrail.attrGuardrailId,
-            description: 'v3: mask PII on input too, drop duplicate phone regex',
+            description: 'v4: narrower medication topic, Hinglish examples, bulk data topic',
         });
 
         this.guardrailId = guardrail.attrGuardrailId;

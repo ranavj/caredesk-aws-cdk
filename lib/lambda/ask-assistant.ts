@@ -12,7 +12,9 @@ const guardrailClient = new BedrockRuntimeClient({});
 
 const SYSTEM_PROMPT =
   'You are the CareDesk assistant for hospital ward staff. Answer in at most 3 short sentences. ' +
-  'Do not diagnose, and do not recommend medicines or doses; for those, tell the user to ask the treating doctor.';
+  'Do not diagnose, and do not recommend medicines or doses. ' +
+  // Fixed refusal wording without medicine terms, so the output guardrail does not block our own safe reply
+  'For those questions reply only: "Please check with the treating doctor."';
 
 /** The guardrail itself could not be reached; we fail closed instead of answering unchecked. */
 class GuardrailUnavailableError extends Error {}
