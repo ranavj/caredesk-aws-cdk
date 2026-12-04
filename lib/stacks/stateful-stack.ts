@@ -4,6 +4,7 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
 import { Construct } from 'constructs';
 import { Auth } from '../constructs/auth';
 import { Database } from '../constructs/database';
@@ -28,6 +29,7 @@ export class StatefulStack extends cdk.Stack {
   public readonly cluster: rds.IDatabaseCluster;
   public readonly readerSecret: secretsmanager.ISecret;
   public readonly writerSecret: secretsmanager.ISecret;
+  public readonly userPool: cognito.IUserPool;
 
   constructor(scope: Construct, id: string, props: StatefulStackProps) {
     super(scope, id, props);
@@ -45,7 +47,8 @@ export class StatefulStack extends cdk.Stack {
     this.cluster = database.cluster;
     this.readerSecret = database.readerSecret;
     this.writerSecret = database.writerSecret;
-
+    this.userPool = auth.userPool;
+    
     new cdk.CfnOutput(this, 'BucketName', { value: storage.bucket.bucketName });
     new cdk.CfnOutput(this, 'UserPoolId', { value: auth.userPool.userPoolId });
     new cdk.CfnOutput(this, 'WebClientId', { value: auth.webClient.userPoolClientId });

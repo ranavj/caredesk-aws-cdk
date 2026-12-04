@@ -1,0 +1,12 @@
+# CareDesk GraphQL API.
+# Group checks (@aws_cognito_user_pools) run in AppSync before any resolver or Lambda.
+
+type AssistantAnswer {
+  answer: String!
+  blocked: Boolean!
+}
+
+type Query {
+  askAssistant(question: String!): AssistantAnswer!
+    @aws_cognito_user_pools(cognito_groups: ["staff"])
+}

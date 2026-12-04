@@ -184,7 +184,13 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
 
 ## Phase 5: API: AppSync GraphQL
 
-- [ ] Schema, resolvers (Lambda/data source), Cognito group se authorization
+- [~] Schema, resolvers (Lambda/data source), Cognito group se authorization
+  - [x] Thin slice (2026-12-04): `lib/graphql/schema.graphql` (`askAssistant` query, `@aws_cognito_user_pools(cognito_groups: ["staff"])`), `lib/constructs/api.ts` (`CareDeskApi`, USER_POOL auth, `queryDepthLimit: 5`), Stateless stack mein; output `GraphqlUrl`; Stateful se `userPool` (weak ref)
+  - Logging least privilege: L2 `logConfig` dene par CDK helper Lambda (`logs:*RetentionPolicy` on `*`) + AWS managed policy (saare log groups) aate the → **escape hatch**: apna log group (`/aws/appsync/apis/<id>`, 1 month) + role sirf us log group par + `CfnGraphQLApi.logConfig` (ERROR, `excludeVerboseContent: true`). AppSync logs hamari KMS key se nahi (key policy prefix `CareDesk-*`), isliye content log hi nahi karte
+  - Resolver TypeScript mein (`lib/graphql/resolvers/ask-assistant.ts`), synth ke waqt esbuild se ESM string (`bundleResolver()`); Lambda data source role sirf `AskAssistantFn` par `lambda:InvokeFunction`; Lambda `{statusCode, body}` → 200 data, 400/429/503 → GraphQL `errorType` (BadRequest/AssistantBusy/Unavailable)
+  - Seekh: APPSYNC_JS mein `String()`, `try/catch`, `throw`, `async` nahi → deploy "code contains errors" se fail; `aws appsync evaluate-code` se line mili. Deploy se pehle evaluate-code chalao
+  - Live test (Cognito access token, `admin-initiate-auth` kyunki client par sirf ADMIN_USER_PASSWORD_AUTH + SRP): paracetamol → `blocked: true`; aam sawaal → `AssistantBusy` (quota 0); bina token → `UnauthorizedException`
+  - [ ] Baaki: `admin` group ko access?, patients/appointments queries + `addPatient` mutation (Data API Lambdas), evaluate-code ko npm script banana
 - [ ] Subscriptions (real-time updates)
 - [ ] (Samajhna) Amplify Gen 2 `defineData` ki generic misaal se AppSync ka milan
 

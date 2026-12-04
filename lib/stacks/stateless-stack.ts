@@ -5,10 +5,12 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
 import { Construct } from 'constructs';
 import { AppFunction } from '../constructs/app-function';
 import { DataApiFunction } from '../constructs/data-api-function';
 import { AssistantGuardrail } from '../constructs/assistant-guardrail';
+import { CareDeskApi } from '../constructs/api';
 
 export interface StatelessStackProps extends cdk.StackProps {
   readonly vpc: ec2.IVpc;
@@ -18,6 +20,7 @@ export interface StatelessStackProps extends cdk.StackProps {
   readonly cluster: rds.IDatabaseCluster;
   readonly readerSecret: secretsmanager.ISecret;
   readonly writerSecret: secretsmanager.ISecret;
+  readonly userPool: cognito.IUserPool;
 }
 
 /**
@@ -27,7 +30,7 @@ export interface StatelessStackProps extends cdk.StackProps {
 export class StatelessStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: StatelessStackProps) {
     super(scope, id, props);
-    const { vpc, key, bucket, demoSecret, cluster, readerSecret, writerSecret } = props;
+    const { vpc, key, bucket, demoSecret, cluster, readerSecret, writerSecret, userPool } = props;
 
     // ---------- Documents (S3) ----------
 
@@ -141,6 +144,10 @@ export class StatelessStack extends cdk.Stack {
       resources: [guardrail.guardrailArn],
     }));
 
+    // ---------- GraphQL API (AppSync) ----------
+
+    const api = new CareDeskApi(this, 'Api', { userPool, assistantFn: askAssistantFn });
+
     // ---------- Outputs ----------
 
     const outputs: Record<string, AppFunction> = {
@@ -159,5 +166,6 @@ export class StatelessStack extends cdk.Stack {
     }
     new cdk.CfnOutput(this, 'GuardrailId', { value: guardrail.guardrailId });
     new cdk.CfnOutput(this, 'GuardrailVersion', { value: guardrail.version });
+    new cdk.CfnOutput(this, 'GraphqlUrl', { value: api.api.graphqlUrl });
   }
 }
