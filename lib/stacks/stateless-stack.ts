@@ -21,6 +21,7 @@ export interface StatelessStackProps extends cdk.StackProps {
   readonly readerSecret: secretsmanager.ISecret;
   readonly writerSecret: secretsmanager.ISecret;
   readonly userPool: cognito.IUserPool;
+  readonly anthropicKeySecret: secretsmanager.ISecret;
 }
 
 /**
@@ -30,7 +31,7 @@ export interface StatelessStackProps extends cdk.StackProps {
 export class StatelessStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: StatelessStackProps) {
     super(scope, id, props);
-    const { vpc, key, bucket, demoSecret, cluster, readerSecret, writerSecret, userPool } = props;
+    const { vpc, key, bucket, demoSecret, cluster, readerSecret, writerSecret, userPool, anthropicKeySecret } = props;
 
     // ---------- Documents (S3) ----------
 
@@ -121,7 +122,9 @@ export class StatelessStack extends cdk.Stack {
       logKey: key,
       timeout: cdk.Duration.seconds(30),
       environment: {
-        MODEL_ID: assistantModelId,
+        MODEL_PROVIDER: 'anthropic', // anthropic | bedrock | mock
+        MODEL_ID: 'claude-haiku-5-5',
+        ANTHROPIC_KEY_SECRET_ARN: anthropicKeySecret.secretArn,
         GUARDRAIL_ID: guardrail.guardrailId,
         GUARDRAIL_VERSION: guardrail.version,
       },
@@ -142,6 +145,21 @@ export class StatelessStack extends cdk.Stack {
     askAssistantFn.addToRolePolicy(new iam.PolicyStatement({
       actions: ['bedrock:ApplyGuardrail'],
       resources: [guardrail.guardrailArn],
+    }));
+
+    // Read only this one secret. Written by hand instead of grantRead: grantRead would edit the
+    // KMS key policy in the Stateful stack and create a cross-stack dependency cycle.
+    askAssistantFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [anthropicKeySecret.secretArn],
+    }));
+    // Decrypt with our key, but only when the call comes through Secrets Manager
+    askAssistantFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['kms:Decrypt'],
+      resources: [key.keyArn],
+      conditions: {
+        StringEquals: { 'kms:ViaService': `secretsmanager.${this.region}.amazonaws.com` },
+      },
     }));
 
     // ---------- GraphQL API (AppSync) ----------

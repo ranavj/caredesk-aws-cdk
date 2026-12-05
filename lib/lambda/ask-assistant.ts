@@ -1,14 +1,18 @@
+import Anthropic from '@anthropic-ai/sdk';
 import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk';
-import { RateLimitError } from '@anthropic-ai/sdk';
 import {
   ApplyGuardrailCommand,
   BedrockRuntimeClient,
   type GuardrailAssessment,
 } from '@aws-sdk/client-bedrock-runtime';
+import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { log } from './shared/log';
 
-const client = new AnthropicBedrock({ awsRegion: process.env.AWS_REGION });
+type Provider = 'anthropic' | 'bedrock' | 'mock';
+const PROVIDER = (process.env.MODEL_PROVIDER ?? 'mock') as Provider;
+
 const guardrailClient = new BedrockRuntimeClient({});
+const secretsClient = new SecretsManagerClient({});
 
 const SYSTEM_PROMPT =
   'You are the CareDesk assistant for hospital ward staff. Answer in at most 3 short sentences. ' +
@@ -49,6 +53,58 @@ async function checkText(text: string, source: 'INPUT' | 'OUTPUT'): Promise<{ bl
   return { blocked: isBlocked(res.assessments), text: newText };
 }
 
+// ---------- Model providers ----------
+
+type ModelResult = { text: string; stopReason?: string; inputTokens?: number; outputTokens?: number };
+
+// Created once per Lambda container (cold start), then reused by warm invocations
+let anthropicClientPromise: Promise<Anthropic> | undefined;
+let bedrockClient: AnthropicBedrock | undefined;
+
+async function getAnthropicClient(): Promise<Anthropic> {
+  // The key is read at runtime from Secrets Manager: never from env vars or code
+  const secret = await secretsClient.send(new GetSecretValueCommand({
+    SecretId: process.env.ANTHROPIC_KEY_SECRET_ARN!,
+  }));
+  return new Anthropic({ apiKey: secret.SecretString! });
+}
+
+/** Asks the model and returns plain text. Mock returns a fixed answer without any network call. */
+async function askModel(question: string): Promise<ModelResult> {
+  if (PROVIDER === 'mock') {
+    return { text: 'Mock answer: visiting hours are listed at the ward reception.', stopReason: 'mock' };
+  }
+
+  if (PROVIDER === 'bedrock') {
+    bedrockClient ??= new AnthropicBedrock({ awsRegion: process.env.AWS_REGION });
+    const res = await bedrockClient.messages.create({
+      model: process.env.MODEL_ID!,
+      max_tokens: 300,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: question }],
+    });
+    const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    return { text, stopReason: res.stop_reason ?? undefined, inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens };
+  }
+
+  anthropicClientPromise ??= getAnthropicClient();
+  const client = await anthropicClientPromise;
+  const res = await client.messages.create({
+    model: process.env.MODEL_ID!,
+    max_tokens: 2000, // room for thinking + a short answer
+    output_config: { effort: 'low' }, // short factual replies do not need deep thinking
+    system: SYSTEM_PROMPT,
+    messages: [{ role: 'user', content: question }],
+  });
+  if (res.stop_reason === 'refusal') {
+    return { text: 'Please check with the treating doctor.', stopReason: 'refusal' };
+  }
+  const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  return { text, stopReason: res.stop_reason ?? undefined, inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens };
+}
+
+// ---------- Handler ----------
+
 export const handler = async (event: { question?: string }) => {
   const question = event.question?.trim();
   if (!question) return { statusCode: 400, body: 'question is required' };
@@ -62,21 +118,16 @@ export const handler = async (event: { question?: string }) => {
       return { statusCode: 200, body: { answer: input.text, blocked: true } };
     }
 
-    // 2) Ask the model, using the masked question
-    const res = await client.messages.create({
-      model: process.env.MODEL_ID!,
-      max_tokens: 300,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: input.text }],
-    });
-    const raw = res.content.filter((block) => block.type === 'text').map((block) => block.text).join('');
+    // 2) Ask the model (anthropic / bedrock / mock), using the masked question
+    const model = await askModel(input.text);
 
     // 3) Check the answer before it reaches the user
-    const output = await checkText(raw, 'OUTPUT');
+    const output = await checkText(model.text, 'OUTPUT');
     log('INFO', 'assistant ok', {
-      inputTokens: res.usage.input_tokens,
-      outputTokens: res.usage.output_tokens,
-      stopReason: res.stop_reason,
+      provider: PROVIDER,
+      inputTokens: model.inputTokens,
+      outputTokens: model.outputTokens,
+      stopReason: model.stopReason,
       blockedOutput: output.blocked,
     });
     return { statusCode: 200, body: { answer: output.text, blocked: output.blocked } };
@@ -84,11 +135,12 @@ export const handler = async (event: { question?: string }) => {
     if (err instanceof GuardrailUnavailableError) {
       return { statusCode: 503, headers: { 'Retry-After': '30' }, body: 'safety check unavailable, please retry shortly' };
     }
-    if (err instanceof RateLimitError) {
-      log('WARN', 'assistant throttled', { error: err.name });
+    // Status check (not instanceof): works for both the Anthropic and the Bedrock client
+    if ((err as { status?: number }).status === 429) {
+      log('WARN', 'assistant throttled', { provider: PROVIDER });
       return { statusCode: 429, headers: { 'Retry-After': '30' }, body: 'assistant is busy, please retry shortly' };
     }
-    log('ERROR', 'assistant failed', { error: (err as Error).name });
+    log('ERROR', 'assistant failed', { provider: PROVIDER, error: (err as Error).name });
     return { statusCode: 500, body: 'internal error' };
   }
 };

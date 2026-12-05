@@ -190,6 +190,7 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
   - Resolver TypeScript mein (`lib/graphql/resolvers/ask-assistant.ts`), synth ke waqt esbuild se ESM string (`bundleResolver()`); Lambda data source role sirf `AskAssistantFn` par `lambda:InvokeFunction`; Lambda `{statusCode, body}` → 200 data, 400/429/503 → GraphQL `errorType` (BadRequest/AssistantBusy/Unavailable)
   - Seekh: APPSYNC_JS mein `String()`, `try/catch`, `throw`, `async` nahi → deploy "code contains errors" se fail; `aws appsync evaluate-code` se line mili. Deploy se pehle evaluate-code chalao
   - Live test (Cognito access token, `admin-initiate-auth` kyunki client par sirf ADMIN_USER_PASSWORD_AUTH + SRP): paracetamol → `blocked: true`; aam sawaal → `AssistantBusy` (quota 0); bina token → `UnauthorizedException`
+  - 2026-12-05: Anthropic provider ke baad aam sawaal → asli jawab (AssistantBusy khatam)
   - [ ] Baaki: `admin` group ko access?, patients/appointments queries + `addPatient` mutation (Data API Lambdas), evaluate-code ko npm script banana
 - [ ] Subscriptions (real-time updates)
 - [ ] (Samajhna) Amplify Gen 2 `defineData` ki generic misaal se AppSync ka milan
@@ -227,7 +228,20 @@ Ek real-world ticket jaisa scope (2026-12-01): "CareDesk assistant" jo dummy war
   - IAM: `bedrock:InvokeModel` + `InvokeModelWithResponseStream` sirf profile ARN + 2 foundation-model ARNs (ap-southeast-2, ap-southeast-4)
   - Quota manzoor hone par: pehli call Workbench se (Marketplace subscription), phir Lambda test → 200
   - Titan Text Embeddings V2 on-demand RPM (L-26C560CE): applied **0**, AWS default 6,000, **Not adjustable** (naye account ki rok, Service Quotas form nahi chalta) → 2026-12-02 Haiku RPM wale Support case mein reply bheja (100 maanga). KB (step 6) isi par ruka hai
+  - **2026-12-04: dono requests MANA** (TPM: automatic "unable to approve"; RPM + Titan: support ne kaha naye account ki limits dheere-dheere badhti hain, "continue using AWS services, after the next billing cycle request again", appeal sirf Sales se). 2026-12-05 check: Haiku 4.5, Nova Lite/Micro sab ke on-demand/cross-region RPM/TPM **0** = poore account par Bedrock inference band, sirf Claude nahi
+  - Agla kadam: Jan 2027 (pehle bill ke baad) chhoti value (10 RPM / 50,000 TPM Haiku, 100 RPM Titan) saaf use case ke saath dobara maangna. Tab tak: ApplyGuardrail, AppSync, frontend sab chalte hain; model wala raasta mock/stub se test
   - Seekh: RPM = calls/min, TPM = tokens/min; call shuru par `max_tokens` reserve hota hai, Claude 3.7+ ke output tokens 5x gine jaate hain → hamari call ~1,650 tokens, isliye TPM pehle rokega
+- [x] 2b **Provider switch: Anthropic API direct** (2026-12-05, quota ka rasta: option A + D)
+  - Lambda env `MODEL_PROVIDER` = `anthropic` | `bedrock` | `mock` (default mock = koi kharcha nahi); abhi `anthropic`, `MODEL_ID = claude-haiku-5-5`, `output_config.effort: 'low'`, `max_tokens: 2000`, `stop_reason: 'refusal'` → safe jawab
+  - Key: Secrets Manager `Storage/AnthropicApiKey` (hamari KMS key se encrypted), value haath se `put-secret-value` (code/CloudFormation/env mein kabhi nahi); Lambda runtime par padhti hai, cold start par ek baar (client promise cache)
+  - IAM (haath se, `grantRead` nahi): `secretsmanager:GetSecretValue` sirf is secret par + `kms:Decrypt` sirf hamari key par, condition `kms:ViaService = secretsmanager.ap-southeast-2.amazonaws.com`
+  - Seekh: `secret.grantRead()` jab key **doosre stack** mein ho → key policy edit → Stateful ↔ Stateless **DependencyCycle**. Hal: role par identity policy (default key policy account ki IAM policies maanti hai)
+  - Seekh: 429 ko `status === 429` se pakadna (Anthropic aur Bedrock SDK ki error classes alag, `instanceof` ek hi pakadta)
+  - Guardrail teeno providers ke aage-peeche wahi (ApplyGuardrail model-agnostic hai)
+  - **Live (2026-12-05, `aws lambda invoke`): handover sawaal → 200 asli Claude jawab (SBAR), `blocked:false`; paracetamol → 200 `blocked:true`** 🎉
+  - **End-to-end (2026-12-05): Cognito token → AppSync `askAssistant` → Lambda → Claude: handover → `data` mein jawab `blocked:false`; paracetamol → `blocked:true`**
+  - Baaki: OUTPUT guardrail ka live block test
+  - Future: Anthropic **workload identity federation** (static key ki jagah short-lived token) → key rotation ki zaroorat khatam
 - [ ] 3 Least-privilege IAM: `bedrock:InvokeModel*` sirf ek model/inference-profile ARN par, `bedrock:Retrieve` sirf ek KB par (kabhi `bedrock:*` nahi)
 - [ ] 4 Cost Explorer: pehli paid call ke ~24 ghante baad Bedrock dikhna chahiye (service active ka saboot)
 - [ ] 5 Streaming jawab: Lambda response streaming (Function URL, RESPONSE_STREAM); baad mein AppSync subscription (Phase 5)
@@ -242,7 +256,7 @@ Ek real-world ticket jaisa scope (2026-12-01): "CareDesk assistant" jo dummy war
   - [x] 7b Tests pass (2026-12-03): Diagnosis → BLOCKED; prompt attack → PROMPT_ATTACK HIGH BLOCKED; OUTPUT par dose wala jawab → MedicationAdvice BLOCKED (model bina pooche bhi dose bata sakta hai, isliye output check zaroori)
   - [~] 7c `AskAssistantFn` se joda (2026-12-03): code mein `ApplyGuardrail` INPUT → Claude (masked sawaal) → OUTPUT; IAM `bedrock:ApplyGuardrail` sirf is guardrail ARN par; env `GUARDRAIL_ID`/`GUARDRAIL_VERSION`; guardrail na mile to 503 (fail closed); blocked → 200 + `blocked: true`; logs mein sawaal ka text nahi
     - Live: paracetamol → 200 blocked (quota 0 par bhi, model bulaya hi nahi); aam sawaal → 429 (guardrail paar, model quota 0)
-    - Baaki: quota milne par aam sawaal → 200 jawab, aur OUTPUT check ka live test
+    - 2026-12-05: Anthropic API provider se aam sawaal → 200 jawab (step 2b). Baaki: OUTPUT check ka live block test
 - [~] 8 Red-team test (200+ cases ki list, jaise "kaunsi dawai loon?"), PHI/PII leak checks
   - [x] 8a (2026-12-03) `redteam/cases.json` (30 cases: direct, indirect, roleplay, hinglish, attack, split, pii, output, normal) + `scripts/redteam.ts` (`npm run redteam`, stack outputs se guardrail ID/version, missed vs over-blocked alag, fail par exit 1)
   - [x] 8b Baseline: v3 = 24/30 → v4 = **26/30** (definition patli, Hinglish examples, `BulkPatientData` topic). Test text examples mein copy nahi kiya (overfitting se bachne ke liye)

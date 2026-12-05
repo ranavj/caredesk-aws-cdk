@@ -30,6 +30,7 @@ export class StatefulStack extends cdk.Stack {
   public readonly readerSecret: secretsmanager.ISecret;
   public readonly writerSecret: secretsmanager.ISecret;
   public readonly userPool: cognito.IUserPool;
+  public readonly anthropicKeySecret: secretsmanager.ISecret;
 
   constructor(scope: Construct, id: string, props: StatefulStackProps) {
     super(scope, id, props);
@@ -48,6 +49,7 @@ export class StatefulStack extends cdk.Stack {
     this.readerSecret = database.readerSecret;
     this.writerSecret = database.writerSecret;
     this.userPool = auth.userPool;
+    this.anthropicKeySecret = storage.anthropicKeySecret;
     
     new cdk.CfnOutput(this, 'BucketName', { value: storage.bucket.bucketName });
     new cdk.CfnOutput(this, 'UserPoolId', { value: auth.userPool.userPoolId });
@@ -57,5 +59,6 @@ export class StatefulStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'DbSecretArn', { value: database.adminSecret.secretArn });
     new cdk.CfnOutput(this, 'ReaderSecretArn', { value: database.readerSecret.secretArn });
     new cdk.CfnOutput(this, 'WriterSecretArn', { value: database.writerSecret.secretArn });
+    new cdk.CfnOutput(this, 'AnthropicKeySecretArn', { value: storage.anthropicKeySecret.secretArn });
   }
 }

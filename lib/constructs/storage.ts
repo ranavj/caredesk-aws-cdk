@@ -14,6 +14,7 @@ export interface StorageProps {
 export class Storage extends Construct {
   public readonly bucket: s3.Bucket;
   public readonly demoSecret: secretsmanager.Secret;
+  public readonly anthropicKeySecret: secretsmanager.Secret;
 
   constructor(scope: Construct, id: string, props: StorageProps) {
     super(scope, id);
@@ -31,6 +32,15 @@ export class Storage extends Construct {
     // AWS generates the value; it never appears in code
     this.demoSecret = new secretsmanager.Secret(this, 'DemoSecret', {
       description: 'CareDesk practice secret (demo API key)',
+      generateSecretString: { passwordLength: 32, excludePunctuation: true },
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    // Anthropic API key for the assistant. CDK creates it with a random placeholder;
+    // the real key is put in by hand (CLI/console), so it never appears in code or CloudFormation.
+    this.anthropicKeySecret = new secretsmanager.Secret(this, 'AnthropicApiKey', {
+      description: 'CareDesk assistant: Anthropic API key (set the value manually)',
+      encryptionKey: props.key, // our customer-managed KMS key
       generateSecretString: { passwordLength: 32, excludePunctuation: true },
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });

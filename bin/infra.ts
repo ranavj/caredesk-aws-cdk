@@ -28,6 +28,7 @@ new StatelessStack(app, `${prefix}-Stateless`, {
   readerSecret: stateful.readerSecret,
   writerSecret: stateful.writerSecret,
   userPool: stateful.userPool,
+  anthropicKeySecret: stateful.anthropicKeySecret,
 });
 
 // Temporary, paid lab: only synthesized when run with `-c docdb=true`
