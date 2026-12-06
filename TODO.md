@@ -191,7 +191,21 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
   - Seekh: APPSYNC_JS mein `String()`, `try/catch`, `throw`, `async` nahi → deploy "code contains errors" se fail; `aws appsync evaluate-code` se line mili. Deploy se pehle evaluate-code chalao
   - Live test (Cognito access token, `admin-initiate-auth` kyunki client par sirf ADMIN_USER_PASSWORD_AUTH + SRP): paracetamol → `blocked: true`; aam sawaal → `AssistantBusy` (quota 0); bina token → `UnauthorizedException`
   - 2026-12-05: Anthropic provider ke baad aam sawaal → asli jawab (AssistantBusy khatam)
-  - [ ] Baaki: `admin` group ko access?, patients/appointments queries + `addPatient` mutation (Data API Lambdas), evaluate-code ko npm script banana
+  - [x] `listPatients` query (2026-12-06): schema `type Patient { id: ID! name: String! ward: String! }`, groups `staff` + `admin`; resolver `resolvers/list-patients.ts` (payload `{}`, 200 → list, 503 → `Unavailable`); data source `PatientsDs` (role sirf `ListPatientsFn` par `lambda:InvokeFunction`). evaluate-code 3/3 pass, diff padha, deploy
+    - Live: pehli call Aurora neend mein → `errorType: Unavailable` ("database is starting") = **12c ka 503 raasta live chala**; 30 s baad → patient list
+    - Faisla: `admin` ko `askAssistant` nahi (least privilege; admin ko patients chahiye, AI nahi)
+  - [x] `listAppointments(date: AWSDate!)` (2026-12-06): `enum AppointmentStatus`, `type Appointment` (camelCase `startTime: AWSDateTime!`); resolver mein mapping: `start_time` "YYYY-MM-DD HH:MM:SS" → ISO `T...Z`, status lowercase → UPPERCASE (Lambda/DB layer waisi hi); data source `AppointmentsDs` sirf `ListAppointmentsFn` par. evaluate-code 3/3, deploy
+    - Live: 2026-11-28 → 2 appointments `10:00:00Z`/`10:30:00Z` `BOOKED`; galat date `28-11-2026` → AppSync "Variable 'd' has an invalid value" (Lambda tak gaya hi nahi = scalar validation)
+  - [x] `addPatient(input: AddPatientInput!): Patient!` mutation (2026-12-06), sirf `admin`; resolver Lambda ke `{id}` + input → poora Patient; data source `AddPatientDs` sirf `AddPatientFn` par. evaluate-code 3/3, deploy
+    - **Security bug pakda (negative test se):** staff1 ne `addPatient` chala diya (id 5 "Staff Try" DB mein). Wajah: `@aws_cognito_user_pools` AppSync sirf multi-auth API par lagata hai; hamari API single mode (sirf Cognito) hai → directive chupchaap ignore, 2026-12-04 se koi group check nahi tha (askAssistant bhi sab signed-in users ke liye khula). Fix: teeno fields par `@aws_auth(cognito_groups: [...])`. Docs: "When your API uses AMAZON_COGNITO_USER_POOLS authorization with no additional authorization modes, AWS AppSync enforces @aws_auth instead."
+    - Sabak: galat directive par koi error nahi aata; har group rule ka negative test zaroori (staff → addPatient ❌, admin → askAssistant ❌)
+    - [x] Fix deploy (2026-12-06): staff → `addPatient` = `Unauthorized` "Not Authorized to access addPatient on type Mutation" ✅; staff → `listPatients` abhi bhi chalta hai ✅
+    - [x] `admin1@example.com` banaya (2026-12-06: `admin-create-user --message-action SUPPRESS`, `admin-set-user-password --permanent`, group `admin`). Tests: admin → addPatient ✅ (id 6), admin → askAssistant `Unauthorized` ✅, admin → listPatients ✅
+    - Group matrix ab pakka: staff = askAssistant + list*; admin = list* + addPatient; dono ke negative tests pass
+    - [ ] `admin1` par MFA nahi hai (pool `OPTIONAL`) → production mein admin ke liye MFA REQUIRED
+    - [ ] `Staff Try` (id 5) row hatana (admin secret se)
+    - Seekh: AWS CLI lamba output `less` pager mein kholta hai (`q` se bahar); `export AWS_PAGER=""`
+  - [ ] Baaki: evaluate-code ko npm script banana; group rules ke negative tests script/CI mein
 - [ ] Subscriptions (real-time updates)
 - [ ] (Samajhna) Amplify Gen 2 `defineData` ki generic misaal se AppSync ka milan
 
@@ -240,7 +254,8 @@ Ek real-world ticket jaisa scope (2026-12-01): "CareDesk assistant" jo dummy war
   - Guardrail teeno providers ke aage-peeche wahi (ApplyGuardrail model-agnostic hai)
   - **Live (2026-12-05, `aws lambda invoke`): handover sawaal → 200 asli Claude jawab (SBAR), `blocked:false`; paracetamol → 200 `blocked:true`** 🎉
   - **End-to-end (2026-12-05): Cognito token → AppSync `askAssistant` → Lambda → Claude: handover → `data` mein jawab `blocked:false`; paracetamol → `blocked:true`**
-  - Baaki: OUTPUT guardrail ka live block test
+  - OUTPUT live test (2026-12-06, 3 indirect sawaal): knee note → model ne khud "Pain relief: Please check with the treating doctor" (system prompt); checklist → saaf; "drug chart example row" → **input** par BLOCKED (logs `stage: input`). Output check har jawab par chalta hai (`blockedOutput` log field) par live block nahi dikha = defense in depth (input → system prompt → output)
+  - Baaki: output-block wala raasta **Jest unit test** se (model mock → dose wala jawab → handler `blocked:true`), backend track B10 ke saath
   - Future: Anthropic **workload identity federation** (static key ki jagah short-lived token) → key rotation ki zaroorat khatam
 - [ ] 3 Least-privilege IAM: `bedrock:InvokeModel*` sirf ek model/inference-profile ARN par, `bedrock:Retrieve` sirf ek KB par (kabhi `bedrock:*` nahi)
 - [ ] 4 Cost Explorer: pehli paid call ke ~24 ghante baad Bedrock dikhna chahiye (service active ka saboot)

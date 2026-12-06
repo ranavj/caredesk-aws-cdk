@@ -27,6 +27,9 @@ function bundleResolver(file: string): appsync.Code {
 export interface CareDeskApiProps {
   readonly userPool: cognito.IUserPool;
   readonly assistantFn: lambda.IFunction;
+  readonly listPatientsFn: lambda.IFunction;
+  readonly listAppointmentsFn: lambda.IFunction;
+  readonly addPatientFn: lambda.IFunction;
 }
 
 /**
@@ -88,6 +91,33 @@ export class CareDeskApi extends Construct {
       fieldName: 'askAssistant',
       runtime: appsync.FunctionRuntime.JS_1_0_0,
       code: bundleResolver('ask-assistant.ts'),
+    });
+
+    // AppSync gets lambda:InvokeFunction on ListPatientsFn only
+    const patientsDs = this.api.addLambdaDataSource('PatientsDs', props.listPatientsFn);
+    patientsDs.createResolver('ListPatientsResolver', {
+      typeName: 'Query',
+      fieldName: 'listPatients',
+      runtime: appsync.FunctionRuntime.JS_1_0_0,
+      code: bundleResolver('list-patients.ts'),
+    });
+
+    // AppSync gets lambda:InvokeFunction on ListAppointmentsFn only
+    const appointmentsDs = this.api.addLambdaDataSource('AppointmentsDs', props.listAppointmentsFn);
+    appointmentsDs.createResolver('ListAppointmentsResolver', {
+      typeName: 'Query',
+      fieldName: 'listAppointments',
+      runtime: appsync.FunctionRuntime.JS_1_0_0,
+      code: bundleResolver('list-appointments.ts'),
+    });
+
+    // AppSync gets lambda:InvokeFunction on AddPatientFn only (the writer Lambda)
+    const addPatientDs = this.api.addLambdaDataSource('AddPatientDs', props.addPatientFn);
+    addPatientDs.createResolver('AddPatientResolver', {
+      typeName: 'Mutation',
+      fieldName: 'addPatient',
+      runtime: appsync.FunctionRuntime.JS_1_0_0,
+      code: bundleResolver('add-patient.ts'),
     });
   }
 }

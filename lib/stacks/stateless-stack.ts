@@ -164,7 +164,13 @@ export class StatelessStack extends cdk.Stack {
 
     // ---------- GraphQL API (AppSync) ----------
 
-    const api = new CareDeskApi(this, 'Api', { userPool, assistantFn: askAssistantFn });
+    const api = new CareDeskApi(this, 'Api', {
+      userPool,
+      assistantFn: askAssistantFn,
+      listPatientsFn,
+      listAppointmentsFn,
+      addPatientFn,
+    });
 
     // ---------- Outputs ----------
 

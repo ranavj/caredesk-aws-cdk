@@ -1,12 +1,50 @@
 # CareDesk GraphQL API.
-# Group checks (@aws_cognito_user_pools) run in AppSync before any resolver or Lambda.
+# Group checks (@aws_auth) run in AppSync before any resolver or Lambda.
+# Single auth mode (Cognito only): AppSync enforces @aws_auth, not @aws_cognito_user_pools.
 
 type AssistantAnswer {
   answer: String!
   blocked: Boolean!
 }
 
+type Patient {
+  id: ID!
+  name: String!
+  ward: String!
+}
+
+enum AppointmentStatus {
+  BOOKED
+  DONE
+  CANCELLED
+}
+
+type Appointment {
+  id: ID!
+  patient: String!
+  doctor: String!
+  startTime: AWSDateTime!
+  status: AppointmentStatus!
+}
+
 type Query {
   askAssistant(question: String!): AssistantAnswer!
-    @aws_cognito_user_pools(cognito_groups: ["staff"])
+    @aws_auth(cognito_groups: ["staff"])
+
+  listPatients: [Patient!]!
+    @aws_auth(cognito_groups: ["staff", "admin"])
+
+  listAppointments(date: AWSDate!): [Appointment!]!
+    @aws_auth(cognito_groups: ["staff", "admin"])
 }
+
+input AddPatientInput {
+  name: String!
+  ward: String!
+}
+
+type Mutation {
+  addPatient(input: AddPatientInput!): Patient!
+    @aws_auth(cognito_groups: ["admin"])
+}
+

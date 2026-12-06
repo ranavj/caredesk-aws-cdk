@@ -1,0 +1,37 @@
+import { util, type Context } from '@aws-appsync/utils';
+
+type Args = { date: string };
+type Row = { id: number; patient: string; doctor: string; start_time: string; status: string };
+type LambdaResult = { statusCode: number; body: unknown };
+
+/** Passes the GraphQL date argument to the Lambda as { date }. */
+export function request(ctx: Context<Args>) {
+  return {
+    operation: 'Invoke' as const,
+    payload: { date: ctx.args.date },
+  };
+}
+
+const ERROR_TYPES: Record<number, string> = {
+  400: 'BadRequest',
+  503: 'Unavailable',
+};
+
+/** Maps DB rows to the GraphQL shape: camelCase, ISO date-time, uppercase enum. */
+export function response(ctx: Context<Args>) {
+  if (ctx.error) {
+    util.error('internal error', 'InternalError');
+  }
+  const { statusCode, body } = ctx.result as LambdaResult;
+  if (statusCode !== 200) {
+    util.error(`${body}`, ERROR_TYPES[statusCode] || 'InternalError');
+  }
+  return (body as Row[]).map((r) => ({
+    id: r.id,
+    patient: r.patient,
+    doctor: r.doctor,
+    // "2026-11-28 10:00:00" (stored in UTC) -> "2026-11-28T10:00:00Z"
+    startTime: `${r.start_time.replace(' ', 'T')}Z`,
+    status: r.status.toUpperCase(), // "booked" -> "BOOKED"
+  }));
+}
