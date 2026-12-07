@@ -1,0 +1,83 @@
+<section id="care-vpc-map">
+<style>
+#care-vpc-map { display:grid; gap:12px; }
+#care-vpc-map .zones { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#care-vpc-map .area { border:1px solid var(--border); padding:10px; }
+#care-vpc-map .lane { display:grid; gap:7px; margin-top:7px; }
+#care-vpc-map .subnet { padding:8px; background:var(--muted); }
+#care-vpc-map .route { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+#care-vpc-map [data-hop] { padding:4px; border-radius:4px; }
+#care-vpc-map [data-hop].lit { background:var(--primary); color:var(--primary-foreground); animation:care-pulse .45s ease-out; }
+#care-vpc-map .controls { display:flex; flex-wrap:wrap; gap:8px; }
+#care-vpc-map .connector { padding-inline-start:12px; color:var(--muted-foreground); }
+@keyframes care-pulse { from { transform:translateY(-4px); } to { transform:translateY(0); } }
+@media (prefers-reduced-motion:reduce) { #care-vpc-map [data-hop].lit { animation:none; } }
+@media (max-width:420px) { #care-vpc-map .zones { grid-template-columns:1fr; } }
+</style>
+<h2>CareDesk AWS network</h2>
+<div><span data-hop="cli">Laptop / AWS CLI</span> → <span data-hop="invoke">Lambda service · checks invoke permission</span></div>
+<div class="connector">↓ Lambda uses an execution role and an isolated subnet connection</div>
+<div class="area">
+<strong>AppVpc</strong> · Sydney · 10.0.0.0/16
+<div class="zones">
+<div class="lane">
+<strong>Availability Zone 1</strong>
+<div class="subnet">Public subnet<br>Default route → Internet Gateway</div>
+<div class="subnet">Private isolated subnet<br><span data-hop="probe">VpcProbeFn · network interface</span></div>
+</div>
+<div class="lane">
+<strong>Availability Zone 2</strong>
+<div class="subnet">Public subnet<br>Default route → Internet Gateway</div>
+<div class="subnet">Private isolated subnet<br>Another subnet selected by VpcProbeFn</div>
+</div>
+</div>
+<p class="text-small text-muted">Each isolated subnet has an S3 route. No NAT Gateway.</p>
+<div class="route">
+<span data-hop="sg">Security group</span> → <span data-hop="route">Route table</span> → <span data-hop="nacl">Subnet NACL</span> → <span data-hop="endpoint">S3 Gateway Endpoint</span>
+</div>
+</div>
+<div class="route">
+<span data-hop="s3">Amazon S3 · IAM checks hello.txt access</span> → <span data-hop="reply">Reply → Lambda → CLI</span>
+</div>
+<div class="controls">
+<button type="button" class="btn btn-primary" data-play="s3">Play S3 request</button>
+<button type="button" class="btn" data-play="internet">Play internet test</button>
+</div>
+<p aria-live="polite" class="text-small" data-status>Choose a request to trace its path.</p>
+<script>
+(() => {
+  const root = document.getElementById('care-vpc-map');
+  const status = root.querySelector('[data-status]');
+  const hops = [...root.querySelectorAll('[data-hop]')];
+  const begin = [
+    ['cli', 'The CLI signs the Lambda invoke request.'],
+    ['invoke', 'AWS checks the caller’s Lambda invoke permission.'],
+    ['probe', 'The function makes an outbound request through its VPC connection.'],
+  ];
+  const s3 = [
+    ['sg', 'The security group allows HTTPS to the S3 prefix list.'],
+    ['route', 'The isolated subnet route table selects the S3 Gateway Endpoint.'],
+    ['nacl', 'The subnet NACL allows the outgoing request.'],
+    ['endpoint', 'The Gateway Endpoint routes the request to S3.'],
+    ['s3', 'S3 authorizes GetObject for hello.txt using the execution role.'],
+    ['reply', 'The NACL allows the reply separately. The stateful security group allows the response to the existing connection. Lambda returns the result to the CLI.'],
+  ];
+  const internet = [
+    ['sg', 'The security group permits S3 HTTPS only. The isolated subnet also has no internet route, so the fetch times out.'],
+    ['reply', 'The handler reports the internet test failure in its result.'],
+  ];
+  let playback = 0;
+  for (const button of root.querySelectorAll('[data-play]')) {
+    button.addEventListener('click', async () => {
+      const current = ++playback;
+      for (const [hop, message] of [...begin, ...(button.dataset.play === 's3' ? s3 : internet)]) {
+        if (current !== playback) return;
+        for (const node of hops) node.classList.toggle('lit', node.dataset.hop === hop);
+        status.textContent = message;
+        await new Promise(resolve => setTimeout(resolve, 1650));
+      }
+    });
+  }
+})();
+</script>
+</section>
