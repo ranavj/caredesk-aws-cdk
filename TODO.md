@@ -207,7 +207,9 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
     - Seekh: AWS CLI lamba output `less` pager mein kholta hai (`q` se bahar); `export AWS_PAGER=""`
   - Har field ka delivery flow (2026-12-06 se): schema → resolver → `tsc` → `evaluate-code` → `cdk diff` (IAM table) → deploy → live test (allow + deny dono) → TODO
   - 2026-12-06 kahani (interview): staff/admin journey; positive tests ne bug nahi pakda, negative test ne pakda; "patient jodo" ke peeche 3 tale (AppSync group → IAM sirf AddPatientFn → MySQL writer bina DELETE)
-  - [ ] Baaki: `npm run eval:resolvers` (2026-12-06: `@aws-sdk/client-appsync` dev dep install ho gaya; aage `bundleResolver()` alag file → cases file → `scripts/eval-resolvers.ts`); group rules ke negative tests script/CI mein
+  - [x] `npm run eval:resolvers` (2026-12-07): `lib/graphql/bundle-resolver.ts` (`bundleResolverSource()`, CDK aur script dono yahi use karte hain = jo test wahi deploy; refactor ke baad `cdk diff` "no differences"), `scripts/resolver-cases.ts` (typed `ResolverCase`, 12 cases: har resolver ka request + happy + error, askAssistant bhi), `scripts/eval-resolvers.ts` (`EvaluateCodeCommand` asli APPSYNC_JS runtime mein, `codeErrors` pakadta hai, `isDeepStrictEqual`, fail par exit 1). **12/12 passed**
+    - Seekh: Jest Node mein chalta hai (String()/try-catch wahan chalte hain), isliye resolver test AppSync ke runtime mein hi sahi; evaluate-code error mein sirf `message` deta hai, `errorType` nahi
+  - [ ] Baaki: group rules ke negative tests script/CI mein (staff → addPatient ❌, admin → askAssistant ❌); CI (Phase 10) mein `eval:resolvers` deploy se pehle
 - [ ] Subscriptions (real-time updates)
 - [ ] (Samajhna) Amplify Gen 2 `defineData` ki generic misaal se AppSync ka milan
 

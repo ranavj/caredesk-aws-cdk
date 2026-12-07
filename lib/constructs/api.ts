@@ -6,23 +6,10 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
-import { buildSync } from 'esbuild';
+import { bundleResolverSource } from '../graphql/bundle-resolver';
 
-/** AppSync runs JavaScript only: bundle a TypeScript resolver into one ESM string at synth time. */
-function bundleResolver(file: string): appsync.Code {
-  const result = buildSync({
-    entryPoints: [path.join(__dirname, '../graphql/resolvers', file)],
-    bundle: true,
-    write: false,                       // keep the output in memory, no file on disk
-    format: 'esm',                      // AppSync expects ES modules (export function ...)
-    target: 'esnext',
-    platform: 'node',
-    external: ['@aws-appsync/utils'],   // provided by the AppSync runtime
-    sourcemap: 'inline',                // errors in logs point to the .ts lines
-    sourcesContent: false,
-  });
-  return appsync.Code.fromInline(result.outputFiles[0].text);
-}
+/** Wraps the shared bundle as AppSync code for the construct. */
+const bundleResolver = (file: string) => appsync.Code.fromInline(bundleResolverSource(file));
 
 export interface CareDeskApiProps {
   readonly userPool: cognito.IUserPool;

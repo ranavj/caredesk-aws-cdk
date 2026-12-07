@@ -8,7 +8,8 @@
     "cdk": "cdk",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:users": "tsx scripts/db-users.ts",
-    "redteam": "tsx scripts/redteam.ts"
+    "redteam": "tsx scripts/redteam.ts",
+    "eval:resolvers": "tsx scripts/eval-resolvers.ts"
   },
   "devDependencies": {
     "@aws-appsync/utils": "^2.1.1",
