@@ -207,7 +207,9 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
     - [x] Fix deploy (2026-12-06): staff → `addPatient` = `Unauthorized` "Not Authorized to access addPatient on type Mutation" ✅; staff → `listPatients` abhi bhi chalta hai ✅
     - [x] `admin1@example.com` banaya (2026-12-06: `admin-create-user --message-action SUPPRESS`, `admin-set-user-password --permanent`, group `admin`). Tests: admin → addPatient ✅ (id 6), admin → askAssistant `Unauthorized` ✅, admin → listPatients ✅
     - Group matrix ab pakka: staff = askAssistant + list*; admin = list* + addPatient; dono ke negative tests pass
-    - [ ] `admin1` par MFA nahi hai (pool `OPTIONAL`) → production mein admin ke liye MFA REQUIRED
+    - [x] `admin1` par TOTP MFA (2026-12-07): `associate-software-token` (secret sirf authenticator app mein, chat mein nahi) → `verify-software-token` SUCCESS → `admin-set-user-mfa-preference Enabled=true,PreferredMfa=true`; login ab `SOFTWARE_TOKEN_MFA` challenge deta hai, password se token nahi
+      - Samjha: Cognito MFA OPTIONAL/REQUIRED poore pool par lagta hai, group par nahi (production mein pool REQUIRED); MFA chalu karne se purane tokens band nahi hote → `admin-user-global-sign-out` (refresh tokens band; access token expiry tak chalta hai, isliye chhoti umar)
+      - Seekh: zsh mein `<user>` placeholder redirection ban jaata hai → parse error
     - [x] `Staff Try` (id 5) row hata di (2026-12-06, Data API + admin secret, pehle SELECT se check, `WHERE id AND name`)
     - Seekh: AWS CLI lamba output `less` pager mein kholta hai (`q` se bahar); `export AWS_PAGER=""`
   - Har field ka delivery flow (2026-12-06 se): schema → resolver → `tsc` → `evaluate-code` → `cdk diff` (IAM table) → deploy → live test (allow + deny dono) → TODO
@@ -218,7 +220,9 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
     - Chaalaakiyan: admin addPatient `name: ""` → Lambda 400, DB mein kachra nahi; staff askAssistant paracetamol → input guardrail block, Claude ka paisa nahi
     - **Bug test mein hi pakda:** expire token (401) ko "deny" maan kar deny-cases jhoothe pass ho rahe the. Fix: token wale case mein 401 = `bad-token` = FAIL; deny sirf `errorType: Unauthorized` (group check, HTTP 200) par. Sabak: galat wajah se pass hone wala test fail hone wale se zyada khatarnak
   - [ ] Baaki: CI (Phase 10) mein `eval:resolvers` + `test:authz` (CI ke liye alag test users + secret se token)
-- [ ] Subscriptions (real-time updates)
+- [x] Subscriptions (2026-12-07): `type Subscription { onPatientAdded: Patient @aws_subscribe(mutations: ["addPatient"]) @aws_auth(cognito_groups: ["staff", "admin"]) }`; koi naya resolver/Lambda/IAM nahi (diff mein sirf schema). Live test AppSync Console (naya UI: 🔑 Authorization → Login with User Pools, admin1): tab 1 subscribe (⏹ + spinner = WebSocket khula), tab 2 `addPatient` "Live Test" → tab 1 mein patient **live aaya** 🎉
+  - Samjha: subscriber ko sirf wahi fields milte hain jo mutation ne maange; `wss://` realtime endpoint alag, `https://` queries/mutations ke liye; RxJS Subject jaisa (mutation = `next`)
+  - [ ] Staff/customer ke liye subscription ka negative test (WebSocket client script, ya Phase 6 Angular app se)
 - [ ] (Samajhna) Amplify Gen 2 `defineData` ki generic misaal se AppSync ka milan
 
 ## Phase 6: Angular PWA
@@ -268,6 +272,8 @@ Ek real-world ticket jaisa scope (2026-12-01): "CareDesk assistant" jo dummy war
   - **End-to-end (2026-12-05): Cognito token → AppSync `askAssistant` → Lambda → Claude: handover → `data` mein jawab `blocked:false`; paracetamol → `blocked:true`**
   - OUTPUT live test (2026-12-06, 3 indirect sawaal): knee note → model ne khud "Pain relief: Please check with the treating doctor" (system prompt); checklist → saaf; "drug chart example row" → **input** par BLOCKED (logs `stage: input`). Output check har jawab par chalta hai (`blockedOutput` log field) par live block nahi dikha = defense in depth (input → system prompt → output)
   - Baaki: output-block wala raasta **Jest unit test** se (model mock → dose wala jawab → handler `blocked:true`), backend track B10 ke saath
+  - [x] Key safai (2026-12-07): Console mein 2 keys thi → Secrets Manager wali ke aakhri 4 akshar (`tail -c 5`, chat mein nahi) se milaan karke purani key **delete**; jaanch: `~/.zsh_history`, `~/caredesk`, `~/.aws`, `cdk.out`, git history (`git log --all -S`) sab mein `sk-ant` 0. Delete ke baad Lambda invoke → 200 asli jawab (sahi key bachi)
+    - Seekh: `grep -rlc` galat (`-c` har file ki ginti chhapta hai, 0 wali bhi) → `grep -rl --exclude-dir=...`
   - Future: Anthropic **workload identity federation** (static key ki jagah short-lived token) → key rotation ki zaroorat khatam
 - [ ] 3 Least-privilege IAM: `bedrock:InvokeModel*` sirf ek model/inference-profile ARN par, `bedrock:Retrieve` sirf ek KB par (kabhi `bedrock:*` nahi)
 - [ ] 4 Cost Explorer: pehli paid call ke ~24 ghante baad Bedrock dikhna chahiye (service active ka saboot)

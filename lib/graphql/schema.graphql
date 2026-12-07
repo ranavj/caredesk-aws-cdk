@@ -48,3 +48,9 @@ type Mutation {
     @aws_auth(cognito_groups: ["admin"])
 }
 
+type Subscription {
+  onPatientAdded: Patient
+    @aws_subscribe(mutations: ["addPatient"])
+    @aws_auth(cognito_groups: ["staff", "admin"])
+}
+
