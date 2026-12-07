@@ -1,0 +1,7 @@
+.title-row { display: flex; align-items: center; justify-content: space-between; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.5rem; text-align: left; border-bottom: 1px solid #d0d0d0; }
+.error { color: #b00020; }
+button { padding: 0.4rem 0.8rem; }
+button:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

@@ -1,0 +1,35 @@
+<main class="login">
+  <h1>CareDesk</h1>
+
+  @if (stage() === 'credentials') {
+    <form (submit)="submitCredentials($event)" novalidate>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" [formField]="credentialsForm.email" />
+      @if (credentialsForm.email().touched() && credentialsForm.email().invalid()) {
+        <p class="field-error" role="alert">{{ credentialsForm.email().errors()[0].message }}</p>
+      }
+
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" [formField]="credentialsForm.password" />
+      @if (credentialsForm.password().touched() && credentialsForm.password().invalid()) {
+        <p class="field-error" role="alert">{{ credentialsForm.password().errors()[0].message }}</p>
+      }
+
+      <button type="submit" [disabled]="busy() || credentialsForm().invalid()">
+        {{ busy() ? 'Signing in…' : 'Sign in' }}
+      </button>
+    </form>
+  } @else {
+    <form (submit)="submitMfa($event)" novalidate>
+      <label for="code">6-digit code from your authenticator app</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" [formField]="mfaForm.code" />
+      <button type="submit" [disabled]="busy() || mfaForm().invalid()">
+        {{ busy() ? 'Checking…' : 'Verify' }}
+      </button>
+    </form>
+  }
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</main>
