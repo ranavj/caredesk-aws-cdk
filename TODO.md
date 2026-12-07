@@ -203,9 +203,11 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
     - [x] `admin1@example.com` banaya (2026-12-06: `admin-create-user --message-action SUPPRESS`, `admin-set-user-password --permanent`, group `admin`). Tests: admin → addPatient ✅ (id 6), admin → askAssistant `Unauthorized` ✅, admin → listPatients ✅
     - Group matrix ab pakka: staff = askAssistant + list*; admin = list* + addPatient; dono ke negative tests pass
     - [ ] `admin1` par MFA nahi hai (pool `OPTIONAL`) → production mein admin ke liye MFA REQUIRED
-    - [ ] `Staff Try` (id 5) row hatana (admin secret se)
+    - [x] `Staff Try` (id 5) row hata di (2026-12-06, Data API + admin secret, pehle SELECT se check, `WHERE id AND name`)
     - Seekh: AWS CLI lamba output `less` pager mein kholta hai (`q` se bahar); `export AWS_PAGER=""`
-  - [ ] Baaki: evaluate-code ko npm script banana; group rules ke negative tests script/CI mein
+  - Har field ka delivery flow (2026-12-06 se): schema → resolver → `tsc` → `evaluate-code` → `cdk diff` (IAM table) → deploy → live test (allow + deny dono) → TODO
+  - 2026-12-06 kahani (interview): staff/admin journey; positive tests ne bug nahi pakda, negative test ne pakda; "patient jodo" ke peeche 3 tale (AppSync group → IAM sirf AddPatientFn → MySQL writer bina DELETE)
+  - [ ] Baaki: `npm run eval:resolvers` (2026-12-06: `@aws-sdk/client-appsync` dev dep install ho gaya; aage `bundleResolver()` alag file → cases file → `scripts/eval-resolvers.ts`); group rules ke negative tests script/CI mein
 - [ ] Subscriptions (real-time updates)
 - [ ] (Samajhna) Amplify Gen 2 `defineData` ki generic misaal se AppSync ka milan
 
