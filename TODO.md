@@ -30,6 +30,11 @@ Goal: har JD skill ko ek chhote, asli project mein hands-on seekhna
 - [x] AWS Budgets ki email verify ho gayi (2026-11-26)
 - [x] Budgets bane hue: $10, $20, $10 (aws-paid-10), $25 (aws-paid-25)
 - [ ] Support case ka jawab dekhna (sirf us-east-1 ke liye kaam aayega)
+- [x] Cost check (2026-12-07): AWS email "forecast $60.57 > limit $20" aaya. Asli gross istemaal 1–7 Dec ~$0.74 (Secrets 0.315, KMS 0.185, Aurora 0.173, Bedrock guardrail 0.047, DocDB lab 0.019, S3 0.002) → mahina ~$3.3; forecast shuruaati din ka galat andaza. Limit nahi badhayi, email ke links par click nahi
+  - Seekh: default `UnblendedCost` mein credits ghat jaate hain (sab ~0 dikhta hai); asli istemaal ke liye filter `RECORD_TYPE = Usage`; Cost Explorer `Amount` string hai → JMESPath `to_number()`. ~70% fixed idle cost (Secrets $0.40/secret/mahina, KMS key $1/mahina). Anthropic API ka kharcha Anthropic Console mein, AWS mein nahi
+  - Mahine mein ek baar: `aws ce get-cost-and-usage --time-period Start=YYYY-MM-01,End=YYYY-MM-31 --granularity MONTHLY --metrics UnblendedCost --filter '{"Dimensions":{"Key":"RECORD_TYPE","Values":["Usage"]}}' --group-by Type=DIMENSION,Key=SERVICE --query 'ResultsByTime[0].Groups[?to_number(Metrics.UnblendedCost.Amount)>\`0.001\`].[Keys[0],Metrics.UnblendedCost.Amount]' --output table`
+  - [ ] (Optional) `caredesk/demo-api-key` (Phase 2 demo) + `ReadSecretFn` hatana → $0.40/mahina bachat
+  - `~/.zshrc` mein `export AWS_PAGER=""` (pager/suspend wali dikkat khatam)
 - [ ] Har session ke ant mein `npx cdk destroy` (jab tak seekhna chal raha ho, stack rakh sakte hain; kharcha ~0)
 
 ## Phase 0: Account aur safety (DONE)
