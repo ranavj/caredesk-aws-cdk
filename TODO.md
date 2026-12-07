@@ -209,7 +209,10 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
   - 2026-12-06 kahani (interview): staff/admin journey; positive tests ne bug nahi pakda, negative test ne pakda; "patient jodo" ke peeche 3 tale (AppSync group → IAM sirf AddPatientFn → MySQL writer bina DELETE)
   - [x] `npm run eval:resolvers` (2026-12-07): `lib/graphql/bundle-resolver.ts` (`bundleResolverSource()`, CDK aur script dono yahi use karte hain = jo test wahi deploy; refactor ke baad `cdk diff` "no differences"), `scripts/resolver-cases.ts` (typed `ResolverCase`, 12 cases: har resolver ka request + happy + error, askAssistant bhi), `scripts/eval-resolvers.ts` (`EvaluateCodeCommand` asli APPSYNC_JS runtime mein, `codeErrors` pakadta hai, `isDeepStrictEqual`, fail par exit 1). **12/12 passed**
     - Seekh: Jest Node mein chalta hai (String()/try-catch wahan chalte hain), isliye resolver test AppSync ke runtime mein hi sahi; evaluate-code error mein sirf `message` deta hai, `errorType` nahi
-  - [ ] Baaki: group rules ke negative tests script/CI mein (staff → addPatient ❌, admin → askAssistant ❌); CI (Phase 10) mein `eval:resolvers` deploy se pehle
+  - [x] `npm run test:authz` (2026-12-07): `scripts/authz-cases.ts` (9 cases = poora group matrix, allow + deny) + `scripts/authz-tests.ts` (tokens env `STAFF_TOKEN`/`ADMIN_TOKEN` se, MFA login haath se; sirf AppSync ka darwaza jaanchta hai). **9/9 passed**
+    - Chaalaakiyan: admin addPatient `name: ""` → Lambda 400, DB mein kachra nahi; staff askAssistant paracetamol → input guardrail block, Claude ka paisa nahi
+    - **Bug test mein hi pakda:** expire token (401) ko "deny" maan kar deny-cases jhoothe pass ho rahe the. Fix: token wale case mein 401 = `bad-token` = FAIL; deny sirf `errorType: Unauthorized` (group check, HTTP 200) par. Sabak: galat wajah se pass hone wala test fail hone wale se zyada khatarnak
+  - [ ] Baaki: CI (Phase 10) mein `eval:resolvers` + `test:authz` (CI ke liye alag test users + secret se token)
 - [ ] Subscriptions (real-time updates)
 - [ ] (Samajhna) Amplify Gen 2 `defineData` ki generic misaal se AppSync ka milan
 
