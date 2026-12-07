@@ -227,8 +227,12 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
 
 ## Phase 6: Angular PWA
 
+Roadmap (2026-12-07): `~/caredesk/web` (alag git repo), Angular 22 + signals + Signal Forms, **Amplify JS sirf frontend** (backend CDK hi), config stack outputs se. Steps: 1 ng new · 2 config script · 3 Amplify + AuthService · 4 login (password → TOTP) + guard · 5 patients list · 6 appointments · 7 add patient (admin) · 8 live subscription · 9 assistant page · 10 PWA (PHI offline cache nahi) · 11 S3 + CloudFront (OAC, CSP) · 12 `ADMIN_USER_PASSWORD_AUTH` hatana
+- [x] 1–2 (2026-12-07): `npx @angular/cli@22 new web --routing --style=scss --ssr=false`; `aws-amplify`; `npm run config` (`scripts/write-config.mjs` → `src/app/amplify-config.ts`, git-ignored). Seekh: JSON mein trailing comma mana; `.mjs` = hamesha ES module
+- [x] 3–5 (2026-12-07): `Amplify.configure` + tokens `sessionStorage` mein (tab band = logout); `AuthService` (`@Service()`, signals `user/isAdmin/isStaff`, `signIn` → `CONFIRM_SIGN_IN_WITH_TOTP_CODE` → `confirmSignIn`), `provideAppInitializer` (refresh par session); login page Signal Forms (`form()`, `[formField]`), ek hi error message galat email/password par; `authGuard` (sirf UX); `ApiService` (`generateClient`, AppSync `errorType` → `ApiError`); patients list `resource()` + `Unavailable` par "database waking up"
+  - Seekh: Signal Forms mein `maxlength` attribute mana (NG8022) → schema mein `maxLength()`; Amplify plain query string par variables ka type infer nahi kar paata → cast
 - [ ] Angular app + service worker, offline caching
-- [ ] Cognito login, GraphQL calls (list, create, subscribe)
+- [~] Cognito login, GraphQL calls (list ✅, create, subscribe)
 - [ ] S3 + CloudFront par host karna (CDK se)
 
 ## Phase 7: Files aur audit log
