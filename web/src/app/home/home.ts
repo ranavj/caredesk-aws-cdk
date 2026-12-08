@@ -12,6 +12,9 @@ import { AuthService } from '../auth/auth.service';
       <nav aria-label="Main">
         <a routerLink="/patients" routerLinkActive="active" ariaCurrentWhenActive="page">Patients</a>
         <a routerLink="/appointments" routerLinkActive="active" ariaCurrentWhenActive="page">Appointments</a>
+        @if (auth.isStaff()) {
+          <a routerLink="/assistant" routerLinkActive="active" ariaCurrentWhenActive="page">Assistant</a>
+        }
       </nav>
       <span>{{ auth.user()?.email }} ({{ auth.user()?.groups?.join(', ') || 'no group' }})</span>
       <button type="button" (click)="logout()">Sign out</button>
