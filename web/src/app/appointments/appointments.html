@@ -1,0 +1,37 @@
+<section aria-labelledby="appointments-title">
+  <div class="title-row">
+    <h2 id="appointments-title">Appointments</h2>
+    <label for="date">Date</label>
+    <input id="date" type="date" [formField]="filterForm.date" />
+    <button type="button" (click)="appointments.reload()" [disabled]="appointments.isLoading() || !selectedDate()">
+      Refresh
+    </button>
+  </div>
+
+  @if (!selectedDate()) {
+    <p>Pick a date to see appointments.</p>
+  } @else if (appointments.isLoading()) {
+    <p role="status">Loading appointments…</p>
+  } @else if (errorMessage()) {
+    <p class="error" role="alert">{{ errorMessage() }}</p>
+  } @else {
+    <table>
+      <caption class="visually-hidden">Appointments on {{ selectedDate() }}</caption>
+      <thead>
+        <tr><th scope="col">Time</th><th scope="col">Patient</th><th scope="col">Doctor</th><th scope="col">Status</th></tr>
+      </thead>
+      <tbody>
+        @for (a of appointments.value(); track a.id) {
+          <tr>
+            <td><time [attr.datetime]="a.startTime">{{ a.startTime | date: 'HH:mm' }}</time></td>
+            <td>{{ a.patient }}</td>
+            <td>{{ a.doctor }}</td>
+            <td><span [class]="'status status-' + a.status.toLowerCase()">{{ a.status }}</span></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4">No appointments on this day.</td></tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

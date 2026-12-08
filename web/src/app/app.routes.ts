@@ -3,6 +3,15 @@ import { authGuard } from './auth/auth.guard';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./auth/login').then((m) => m.Login) },
-  { path: '', canActivate: [authGuard], loadComponent: () => import('./home/home').then((m) => m.Home) },
+  {
+    path: '',
+    canActivate: [authGuard],
+    loadComponent: () => import('./home/home').then((m) => m.Home),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'patients' },
+      { path: 'patients', loadComponent: () => import('./patients/patients').then((m) => m.Patients) },
+      { path: 'appointments', loadComponent: () => import('./appointments/appointments').then((m) => m.Appointments) },
+    ],
+  },
   { path: '**', redirectTo: '' },
 ];
