@@ -222,18 +222,25 @@ Sawaal (2026-12-02): private (isolated) subnet mein internet nahi, to software k
   - [ ] Baaki: CI (Phase 10) mein `eval:resolvers` + `test:authz` (CI ke liye alag test users + secret se token)
 - [x] Subscriptions (2026-12-07): `type Subscription { onPatientAdded: Patient @aws_subscribe(mutations: ["addPatient"]) @aws_auth(cognito_groups: ["staff", "admin"]) }`; koi naya resolver/Lambda/IAM nahi (diff mein sirf schema). Live test AppSync Console (naya UI: 🔑 Authorization → Login with User Pools, admin1): tab 1 subscribe (⏹ + spinner = WebSocket khula), tab 2 `addPatient` "Live Test" → tab 1 mein patient **live aaya** 🎉
   - Samjha: subscriber ko sirf wahi fields milte hain jo mutation ne maange; `wss://` realtime endpoint alag, `https://` queries/mutations ke liye; RxJS Subject jaisa (mutation = `next`)
-  - [ ] Staff/customer ke liye subscription ka negative test (WebSocket client script, ya Phase 6 Angular app se)
+  - [ ] Staff/customer ke liye subscription ka negative test (WebSocket client script, ya Phase 6 Angular app se). Positive live test Angular se ho gaya (2026-12-08)
 - [ ] (Samajhna) Amplify Gen 2 `defineData` ki generic misaal se AppSync ka milan
 
 ## Phase 6: Angular PWA
 
-Roadmap (2026-12-07): `~/caredesk/web` (alag git repo), Angular 22 + signals + Signal Forms, **Amplify JS sirf frontend** (backend CDK hi), config stack outputs se. Steps: 1 ng new · 2 config script · 3 Amplify + AuthService · 4 login (password → TOTP) + guard · 5 patients list · 6 appointments · 7 add patient (admin) · 8 live subscription · 9 assistant page · 10 PWA (PHI offline cache nahi) · 11 S3 + CloudFront (OAC, CSP) · 12 `ADMIN_USER_PASSWORD_AUTH` hatana
+Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 22 + signals + Signal Forms, **Amplify JS sirf frontend** (backend CDK hi), config stack outputs se. Steps: 1 ng new · 2 config script · 3 Amplify + AuthService · 4 login (password → TOTP) + guard · 5 patients list · 6 appointments · 7 add patient (admin) · 8 live subscription · 9 assistant page · 10 PWA (PHI offline cache nahi) · 11 S3 + CloudFront (OAC, CSP) · 12 `ADMIN_USER_PASSWORD_AUTH` hatana
 - [x] 1–2 (2026-12-07): `npx @angular/cli@22 new web --routing --style=scss --ssr=false`; `aws-amplify`; `npm run config` (`scripts/write-config.mjs` → `src/app/amplify-config.ts`, git-ignored). Seekh: JSON mein trailing comma mana; `.mjs` = hamesha ES module
 - [x] 3–5 (2026-12-07): `Amplify.configure` + tokens `sessionStorage` mein (tab band = logout); `AuthService` (`@Service()`, signals `user/isAdmin/isStaff`, `signIn` → `CONFIRM_SIGN_IN_WITH_TOTP_CODE` → `confirmSignIn`), `provideAppInitializer` (refresh par session); login page Signal Forms (`form()`, `[formField]`), ek hi error message galat email/password par; `authGuard` (sirf UX); `ApiService` (`generateClient`, AppSync `errorType` → `ApiError`); patients list `resource()` + `Unavailable` par "database waking up"
   - Seekh: Signal Forms mein `maxlength` attribute mana (NG8022) → schema mein `maxLength()`; Amplify plain query string par variables ka type infer nahi kar paata → cast
-- [ ] Angular app + service worker, offline caching
-- [~] Cognito login, GraphQL calls (list ✅, create, subscribe)
-- [ ] S3 + CloudFront par host karna (CDK se)
+- [x] Monorepo (2026-12-07): `infra/` (CDK) + `web/` (Angular) + `docs/` ek repo `caredesk-aws-cdk` mein; `.git` ek level upar le gaye + `git subtree add --prefix=web` (dono history bachi); root README. `ranavj/web` archive (Vijay khud)
+- [x] 6 Appointments (2026-12-07): date filter Signal Form → `resource({ params, loader })` (date badle to apne aap reload); `home.ts` shell + nav (`routerLinkActive`, `ariaCurrentWhenActive`), nested child routes
+- [x] 7 Add patient (2026-12-08): `AddPatient` component sirf admin ko (`@if isAdmin()`, UX only); `required` + `maxLength` 100/20 (DB VARCHAR); `output()` se parent ko patient, `resource.update()` (dobara fetch nahi). Live test admin1 ✅
+  - Seekh: child component ko `@Component.imports` mein na likho to NG8001 + `$event` DOM `Event` ban jata hai (TS2345)
+- [x] 8 Live updates (2026-12-08): `ApiService.subscribe()` (Amplify Observable → unsubscribe function), `onPatientAdded` patients page par; `DestroyRef.onDestroy` se WebSocket band; id se duplicate skip (form + subscription dono se aata hai). Test: admin (Incognito) ne joda → staff1 ki list mein bina Refresh ✅
+- [x] 9 Assistant page (2026-12-08): sirf staff (`staffGuard` + nav `@if isStaff()`, UX only); `askAssistant` Query, `maxLength` 500 (Lambda limit), jawaab sirf memory mein (storage nahi), `aria-live`; error map AssistantBusy/Unavailable/BadRequest. Test staff1: normal jawaab ✅, paracetamol + diagnosis → Blocked badge ✅
+  - [ ] admin1 se check: Assistant link nahi dikhna chahiye
+- [ ] 10 PWA: service worker, offline sirf app shell (PHI/API responses cache nahi)
+- [ ] 11 S3 + CloudFront par host karna (CDK se, OAC, CSP)
+- [ ] 12 `ADMIN_USER_PASSWORD_AUTH` hatana (SRP UI se chal raha hai)
 
 ## Phase 7: Files aur audit log
 
