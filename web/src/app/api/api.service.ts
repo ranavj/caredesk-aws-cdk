@@ -24,4 +24,25 @@ export class ApiService {
       throw new ApiError(first?.errorType ?? 'NetworkError', first?.message ?? 'Request failed');
     }
   }
+
+  /**
+   * Opens a GraphQL subscription over WebSocket. Returns a function that closes it.
+   * AppSync pushes an event each time the linked mutation succeeds.
+   */
+  subscribe<TData>(query: string, onData: (data: TData) => void, onError: (err: ApiError) => void): () => void {
+    // Subscription queries make Amplify return an Observable; without codegen we cast it ourselves
+    const observable = this.client.graphql({ query }) as unknown as {
+      subscribe(handlers: { next: (msg: { data: TData }) => void; error: (err: unknown) => void }): {
+        unsubscribe(): void;
+      };
+    };
+    const sub = observable.subscribe({
+      next: ({ data }) => onData(data),
+      error: (err) => {
+        const first = (err as { errors?: { errorType?: string; message?: string }[] }).errors?.[0];
+        onError(new ApiError(first?.errorType ?? 'NetworkError', first?.message ?? 'Subscription failed'));
+      },
+    });
+    return () => sub.unsubscribe();
+  }
 }

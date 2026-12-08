@@ -25,6 +25,12 @@ const ADD_PATIENT = /* GraphQL */ `
   }
 `;
 
+const ON_PATIENT_ADDED = /* GraphQL */ `
+  subscription OnPatientAdded {
+    onPatientAdded { id name ward }
+  }
+`;
+
 @Service()
 export class PatientsService {
   private readonly api = inject(ApiService);
@@ -38,5 +44,16 @@ export class PatientsService {
   async add(input: NewPatient): Promise<Patient> {
     const data = await this.api.query<{ addPatient: Patient }>(ADD_PATIENT, { input });
     return data.addPatient;
+  }
+
+  /** Calls onAdded for every patient any admin adds, until the returned function is called. */
+  watchAdded(onAdded: (patient: Patient) => void, onError: (err: Error) => void): () => void {
+    return this.api.subscribe<{ onPatientAdded: Patient | null }>(
+      ON_PATIENT_ADDED,
+      (data) => {
+        if (data.onPatientAdded) onAdded(data.onPatientAdded);
+      },
+      onError,
+    );
   }
 }

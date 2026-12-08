@@ -1,4 +1,4 @@
-import { Component, computed, inject, resource } from '@angular/core';
+import { Component, DestroyRef, computed, inject, resource, signal } from '@angular/core';
 import { ApiError } from '../api/api.service';
 import { PatientsService, Patient } from './patients.service';
 import { AddPatient } from './add-patient';
@@ -31,8 +31,27 @@ export class Patients {
     return 'Could not load patients. Please retry.';
   });
 
-  /** Adds the saved patient to the list we already have, without fetching everything again. */
+  /** True while the live connection is down, so the page can say updates may be missing. */
+  protected readonly liveError = signal(false);
+
+  constructor() {
+    // Live updates: AppSync pushes every new patient over a WebSocket
+    const stop = this.patientsService.watchAdded(
+      (patient) => this.onAdded(patient),
+      () => this.liveError.set(true),
+    );
+    // Close the WebSocket when the user leaves this page
+    inject(DestroyRef).onDestroy(stop);
+  }
+
+  /**
+   * Adds a patient to the list we already have, without fetching everything again.
+   * The same patient can arrive twice (our own form + the subscription), so skip known ids.
+   */
   protected onAdded(patient: Patient): void {
-    this.patients.update((list) => (list ? [...list, patient] : [patient]));
+    this.patients.update((list) => {
+      if (!list) return [patient];
+      return list.some((p) => p.id === patient.id) ? list : [...list, patient];
+    });
   }
 }

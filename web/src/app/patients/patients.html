@@ -4,6 +4,10 @@
     <button type="button" (click)="patients.reload()" [disabled]="patients.isLoading()">Refresh</button>
   </div>
 
+  @if (liveError()) {
+    <p class="error" role="alert">Live updates stopped. Press Refresh to see the latest patients.</p>
+  }
+
   @if (isAdmin()) {
     <app-add-patient (added)="onAdded($event)" />
   }
