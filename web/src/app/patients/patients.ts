@@ -1,9 +1,12 @@
 import { Component, computed, inject, resource } from '@angular/core';
 import { ApiError } from '../api/api.service';
-import { PatientsService } from './patients.service';
+import { PatientsService, Patient } from './patients.service';
+import { AddPatient } from './add-patient';
+import { AuthService } from '../auth/auth.service';
 
 @Component({
   selector: 'app-patients',
+  imports: [AddPatient],
   templateUrl: './patients.html',
   styleUrl: './patients.scss',
 })
@@ -13,6 +16,9 @@ export class Patients {
   // resource(): runs the loader and exposes value / isLoading / error as signals
   protected readonly patients = resource({ loader: () => this.patientsService.list() });
 
+  // Only hides the form for non-admins (UX). The real check is @aws_auth on addPatient.
+  protected readonly isAdmin = inject(AuthService).isAdmin;
+  
   protected readonly errorMessage = computed(() => {
     const err = this.patients.error();
     if (!err) return '';
@@ -24,4 +30,9 @@ export class Patients {
     }
     return 'Could not load patients. Please retry.';
   });
+
+  /** Adds the saved patient to the list we already have, without fetching everything again. */
+  protected onAdded(patient: Patient): void {
+    this.patients.update((list) => (list ? [...list, patient] : [patient]));
+  }
 }

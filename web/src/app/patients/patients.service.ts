@@ -13,6 +13,18 @@ const LIST_PATIENTS = /* GraphQL */ `
   }
 `;
 
+export interface NewPatient {
+  name: string;
+  ward: string;
+}
+
+// Ask for every field: subscribers (onPatientAdded) only receive what the mutation selects
+const ADD_PATIENT = /* GraphQL */ `
+  mutation AddPatient($input: AddPatientInput!) {
+    addPatient(input: $input) { id name ward }
+  }
+`;
+
 @Service()
 export class PatientsService {
   private readonly api = inject(ApiService);
@@ -20,5 +32,11 @@ export class PatientsService {
   async list(): Promise<Patient[]> {
     const data = await this.api.query<{ listPatients: Patient[] }>(LIST_PATIENTS);
     return data.listPatients;
+  }
+
+    /** Admin only: AppSync returns Unauthorized for anyone else, whatever the UI shows. */
+  async add(input: NewPatient): Promise<Patient> {
+    const data = await this.api.query<{ addPatient: Patient }>(ADD_PATIENT, { input });
+    return data.addPatient;
   }
 }

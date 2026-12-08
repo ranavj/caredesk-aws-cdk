@@ -1,0 +1,27 @@
+<form class="add" (submit)="save($event)" novalidate aria-labelledby="add-title">
+  <h3 id="add-title">Add patient</h3>
+
+  <div class="field">
+    <label for="new-name">Name</label>
+    <input id="new-name" autocomplete="off" [formField]="patientForm.name" />
+    @if (patientForm.name().touched() && patientForm.name().invalid()) {
+      <p class="field-error" role="alert">{{ patientForm.name().errors()[0].message }}</p>
+    }
+  </div>
+
+  <div class="field">
+    <label for="new-ward">Ward</label>
+    <input id="new-ward" autocomplete="off" [formField]="patientForm.ward" />
+    @if (patientForm.ward().touched() && patientForm.ward().invalid()) {
+      <p class="field-error" role="alert">{{ patientForm.ward().errors()[0].message }}</p>
+    }
+  </div>
+
+  <button type="submit" [disabled]="busy() || patientForm().invalid()">
+    {{ busy() ? 'Saving…' : 'Add patient' }}
+  </button>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</form>

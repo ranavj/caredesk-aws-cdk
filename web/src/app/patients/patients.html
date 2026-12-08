@@ -4,6 +4,10 @@
     <button type="button" (click)="patients.reload()" [disabled]="patients.isLoading()">Refresh</button>
   </div>
 
+  @if (isAdmin()) {
+    <app-add-patient (added)="onAdded($event)" />
+  }
+
   @if (patients.isLoading()) {
     <p role="status">Loading patients…</p>
   } @else if (errorMessage()) {
