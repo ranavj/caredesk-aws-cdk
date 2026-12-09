@@ -3,6 +3,7 @@ import * as cdk from 'aws-cdk-lib/core';
 import { StatefulStack } from '../lib/stacks/stateful-stack';
 import { StatelessStack } from '../lib/stacks/stateless-stack';
 import { DocDbStack } from '../lib/stacks/docdb-stack';
+import { WebStack } from '../lib/stacks/web-stack';
 
 const app = new cdk.App();
 
@@ -17,7 +18,7 @@ const stateful = new StatefulStack(app, `${prefix}-Stateful`, {
   description: 'CareDesk long-lived resources: network, KMS, S3, Cognito, Aurora',
 });
 
-new StatelessStack(app, `${prefix}-Stateless`, {
+const stateless = new StatelessStack(app, `${prefix}-Stateless`, {
   env,
   description: 'CareDesk Lambda functions',
   vpc: stateful.vpc,
@@ -29,6 +30,13 @@ new StatelessStack(app, `${prefix}-Stateless`, {
   writerSecret: stateful.writerSecret,
   userPool: stateful.userPool,
   anthropicKeySecret: stateful.anthropicKeySecret,
+});
+
+new WebStack(app, `${prefix}-Web`, {
+  env,
+  description: 'CareDesk Angular app: private S3 bucket behind CloudFront',
+  graphqlHost: stateless.graphqlHost,
+  realtimeHost: stateless.realtimeHost,
 });
 
 // Temporary, paid lab: only synthesized when run with `-c docdb=true`

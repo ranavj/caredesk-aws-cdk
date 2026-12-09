@@ -6,6 +6,7 @@ import * as rds from 'aws-cdk-lib/aws-rds';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as appsync from 'aws-cdk-lib/aws-appsync';
 import { Construct } from 'constructs';
 import { AppFunction } from '../constructs/app-function';
 import { DataApiFunction } from '../constructs/data-api-function';
@@ -29,6 +30,13 @@ export interface StatelessStackProps extends cdk.StackProps {
  * nothing here holds data, so a bad deploy can be rolled back without data loss.
  */
 export class StatelessStack extends cdk.Stack {
+  /**
+   * AppSync endpoint hosts (no https:// or path), used by the web stack's CSP.
+   * The endpoint name is not the API id, so take it from the real URLs.
+   */
+  public readonly graphqlHost: string;
+  public readonly realtimeHost: string;
+
   constructor(scope: Construct, id: string, props: StatelessStackProps) {
     super(scope, id, props);
     const { vpc, key, bucket, demoSecret, cluster, readerSecret, writerSecret, userPool, anthropicKeySecret } = props;
@@ -191,5 +199,9 @@ export class StatelessStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'GuardrailId', { value: guardrail.guardrailId });
     new cdk.CfnOutput(this, 'GuardrailVersion', { value: guardrail.version });
     new cdk.CfnOutput(this, 'GraphqlUrl', { value: api.api.graphqlUrl });
+    // "https://<name>.appsync-api.<region>.amazonaws.com/graphql" split on "/" -> index 2 is the host
+    const cfnApi = api.api.node.defaultChild as appsync.CfnGraphQLApi;
+    this.graphqlHost = cdk.Fn.select(2, cdk.Fn.split('/', cfnApi.attrGraphQlUrl));
+    this.realtimeHost = cdk.Fn.select(2, cdk.Fn.split('/', cfnApi.attrRealtimeUrl));
   }
 }

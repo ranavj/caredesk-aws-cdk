@@ -237,9 +237,14 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
   - Seekh: child component ko `@Component.imports` mein na likho to NG8001 + `$event` DOM `Event` ban jata hai (TS2345)
 - [x] 8 Live updates (2026-12-08): `ApiService.subscribe()` (Amplify Observable → unsubscribe function), `onPatientAdded` patients page par; `DestroyRef.onDestroy` se WebSocket band; id se duplicate skip (form + subscription dono se aata hai). Test: admin (Incognito) ne joda → staff1 ki list mein bina Refresh ✅
 - [x] 9 Assistant page (2026-12-08): sirf staff (`staffGuard` + nav `@if isStaff()`, UX only); `askAssistant` Query, `maxLength` 500 (Lambda limit), jawaab sirf memory mein (storage nahi), `aria-live`; error map AssistantBusy/Unavailable/BadRequest. Test staff1: normal jawaab ✅, paracetamol + diagnosis → Blocked badge ✅
-  - [ ] admin1 se check: Assistant link nahi dikhna chahiye
-- [ ] 10 PWA: service worker, offline sirf app shell (PHI/API responses cache nahi)
-- [ ] 11 S3 + CloudFront par host karna (CDK se, OAC, CSP)
+  - [x] admin1 se check: Assistant link nahi dikhta ✅ (2026-12-08)
+- [x] 10 PWA (2026-12-08): `ng add @angular/pwa`; manifest (CareDesk, `theme_color`), `ngsw-config.json` mein sirf `assetGroups` (app prefetch, assets lazy), **`dataGroups` nahi** → API/PHI kabhi cache nahi. Test (`http-server` port 8081, kyunki 8080 busy): SW activated, Install icon, Cache storage mein 12 app files (koi graphql nahi), Offline → shell khula, data par error (SW ne 504 diya)
+- [x] 11 S3 + CloudFront (2026-12-09): naya stack `CareDesk-Web` (`lib/stacks/web-stack.ts`, `lib/constructs/web-hosting.ts`): private bucket (BLOCK_ALL, S3-managed encryption, enforceSSL), OAC (sirf is distribution ko `s3:GetObject`), HTTPS redirect, `PRICE_CLASS_ALL` (100/200 mein Australia edge nahi), HTTP/2+3
+  - SPA rewrite: CloudFront Function (viewer-request), bina dot wale path → `/index.html`; `errorResponses` nahi liya (asli 403/404 chhup jaate). Seekh: refresh mere browser mein SW ki wajah se chal gaya; Incognito/curl se asli test
+  - Security headers: CSP (`script-src 'self'`, `connect-src` sirf Cognito + AppSync https/wss, `frame-ancestors 'none'`), HSTS 1 saal, nosniff, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy
+  - Bug/sabak: AppSync endpoint ka host **API ID nahi** hai → CSP ne Incognito mein AppSync block kiya ("Refused to connect"); fix: Stateless se `attrGraphQlUrl`/`attrRealtimeUrl` → `Fn.select(2, Fn.split('/'))`. SW ka purana `index.html` purane headers (bina CSP) ke saath cache rehta hai → CSP hamesha taaze browser mein test karo
+  - Cache: `web/scripts/deploy.mjs` (`AWS_PROFILE=caredesk-dev npm run deploy [-- --dry-run]`): hash files `max-age=31536000, immutable` pehle, fixed-naam files `no-cache` baad mein, `sync --delete --size-only`, 6 fixed paths invalidate. Pehli baar ek `/*` invalidation (purani copies bina header ke cache thi)
+  - Baad mein (optional): custom domain + ACM (tab TLS 1.2 minimum), WAF (~$5+/mahina), CSP nonce se `style-src 'unsafe-inline'` hatana, footer mein build version, `SwUpdate` banner
 - [ ] 12 `ADMIN_USER_PASSWORD_AUTH` hatana (SRP UI se chal raha hai)
 
 ## Phase 7: Files aur audit log
