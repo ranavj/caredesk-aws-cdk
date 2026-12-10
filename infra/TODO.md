@@ -98,7 +98,7 @@ Tareeka: ek baar mein ek step; pehle concept (misaal se), phir code. NAT Gateway
 - [x] Identity Pool `caredesk_identity` (guest band) + `StaffRole` (`notes/*` GetObject + KMS Decrypt) + `AdminRole` (+ Put/Encrypt); role mapping rules: `cognito:groups` CONTAINS `admin` → AdminRole, `staff` → StaffRole, baaki deny (2026-11-26)
   - Test (staff1, MFA ke saath): `ASIA` credentials, `assumed-role/InfraStack-StaffRole...`, `notes/first.txt` padha ✅, `notes/` mein likhna ❌, `hello.txt` ❌
   - Samjha: trust policy `Federated: cognito-identity` + `aud`/`amr` condition; group par `role` lagane se circular dependency (Identity Pool poore userPool par depend karta hai) → isliye rules; `cdk.Lazy` + explicit TS type
-- [ ] `adminUserPassword` flow hatana (Phase 5 AppSync ke CLI test ke baad; tab tak CLI login isi se)
+- [x] `adminUserPassword` flow hata diya (2026-12-10): web client par ab sirf `ALLOW_USER_SRP_AUTH` + `ALLOW_REFRESH_TOKEN_AUTH` (Phase 6 step 12)
 - [x] (Samajhna) SAML/OIDC federation (2026-11-26): IdP (Entra ID/Okta) password check karta hai, User Pool bharosa karke apne JWT deta hai; staff → hospital IdP, patient → hamara User Pool. Banaya nahi (asli IdP + OAuth/domain chahiye, Phase 6 ke saath)
   - Samjha: IdP mein account band karne se Cognito ka refresh token band nahi hota → `admin-user-global-sign-out` + `admin-disable-user`, chhota refresh token
 - [x] (Samajhna) Amplify Gen 2 `defineAuth` ki generic misaal se hamare CDK ka milan (2026-11-26): Amplify CDK ke upar layer hai, wahi User Pool/Identity Pool/roles banata hai; defaults (guest access, self sign-up, MFA, token validity) khud check karne chahiye
@@ -245,7 +245,11 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
   - Bug/sabak: AppSync endpoint ka host **API ID nahi** hai → CSP ne Incognito mein AppSync block kiya ("Refused to connect"); fix: Stateless se `attrGraphQlUrl`/`attrRealtimeUrl` → `Fn.select(2, Fn.split('/'))`. SW ka purana `index.html` purane headers (bina CSP) ke saath cache rehta hai → CSP hamesha taaze browser mein test karo
   - Cache: `web/scripts/deploy.mjs` (`AWS_PROFILE=caredesk-dev npm run deploy [-- --dry-run]`): hash files `max-age=31536000, immutable` pehle, fixed-naam files `no-cache` baad mein, `sync --delete --size-only`, 6 fixed paths invalidate. Pehli baar ek `/*` invalidation (purani copies bina header ke cache thi)
   - Baad mein (optional): custom domain + ACM (tab TLS 1.2 minimum), WAF (~$5+/mahina), CSP nonce se `style-src 'unsafe-inline'` hatana, footer mein build version, `SwUpdate` banner
-- [ ] 12 `ADMIN_USER_PASSWORD_AUTH` hatana (SRP UI se chal raha hai)
+- [x] 12 `ADMIN_USER_PASSWORD_AUTH` hataya (2026-12-10): `authFlows: { userSrp: true }`; `cdk diff` = sirf ExplicitAuthFlows se ek entry hati (client replace nahi, ID wahi, IAM badlav nahi); deploy ke baad SRP login chala. `test:authz` ke tokens ab browser se: DevTools → Application → Session storage → `...accessToken` → file (`*.token`, repo mein commit nahi) → `export STAFF_TOKEN=$(cat ...)` → **9/9 passed** → files `rm`, `unset`. Seekh: token terminal/screenshot mein na dikhe; Chrome Console paste block = self-XSS bachaav
+  - [ ] Baaki: `authz-tests.ts` ka hint "valid for 1 hour" → 30 minute (asli access token umar); CI (Phase 10) ke liye SRP se token lene wali script
+- [ ] 13 App update banner (Vijay ka faisla, 2026-12-09, banayenge): `SwUpdate.versionUpdates` mein `VERSION_READY` → "New version ready, Reload" banner (zabardasti reload nahi, adhoora form na khoye); har 30 min `checkForUpdate()` (shift bhar tab khuli rehti hai); `UNRECOVERABLE_STATE` par reload message. Saath mein footer mein build version/commit hash (har build par `index.html` badle → SW naya Response + naye headers le)
+  - Samjha (2026-12-09): khuli tab mein **UI purana** rehta hai jab tak reload na ho, **data hamesha taaza** (network, `dataGroups: []`); Cache Storage ki koi time limit nahi; SW cache poora Response (headers samet) rakhta hai aur same hash wali file purane dibbe se copy karta hai
+  - Edge case: `deploy.mjs` ka `--delete` purane chunks turant hata deta hai → bina SW wali purani khuli tab lazy route par 403 (`ChunkLoadError`) de sakti hai; badi app mein purani files kuch din rakho ya chunk error par reload
 
 ## Phase 7: Files aur audit log
 

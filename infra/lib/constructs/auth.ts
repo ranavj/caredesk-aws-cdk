@@ -52,12 +52,11 @@ export class Auth extends Construct {
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
 
-    // Public SPA client: no secret, SRP sign-in.
-    // adminUserPassword is only for CLI testing and will be removed later.
+    // Public SPA client: no secret, SRP sign-in only (password never sent over the network).
     this.webClient = this.userPool.addClient('WebClient', {
       userPoolClientName: 'caredesk-web',
       generateSecret: false,
-      authFlows: { userSrp: true, adminUserPassword: true },
+      authFlows: { userSrp: true },
       disableOAuth: true,
       preventUserExistenceErrors: true,
       enableTokenRevocation: true,
