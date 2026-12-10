@@ -46,3 +46,4 @@ Thumbs.db
 
 # Generated from stack outputs
 src/app/amplify-config.ts
+src/app/build-info.ts

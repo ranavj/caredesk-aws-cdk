@@ -52,7 +52,7 @@ async function main() {
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'}  [${c.as}] ${c.name}  (expected ${c.expect}, got ${v.got}: ${v.detail})`);
     if (v.got === 'bad-token') {
-      console.log('      hint: token missing, invalid or expired (valid for 1 hour); log in again');
+      console.log('      hint: token missing, invalid or expired (valid for 30 minutes); log in again');
     }
   }
   console.log(`\n${cases.length - failed}/${cases.length} passed`);
