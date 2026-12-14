@@ -6,6 +6,8 @@ import { Construct } from 'constructs';
 
 export interface StorageProps {
   readonly key: kms.IKey;
+  /** Web app origins allowed to PUT files with a presigned URL (browser CORS). */
+  readonly allowedOrigins: string[];
 }
 
 /**
@@ -27,6 +29,13 @@ export class Storage extends Construct {
       enforceSSL: true,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
+      // Browsers may only PUT (upload with a presigned URL), only from our web app
+      cors: [{
+        allowedMethods: [s3.HttpMethods.PUT],
+        allowedOrigins: props.allowedOrigins,
+        allowedHeaders: ['content-type'],
+        maxAge: 3000, // seconds the browser may cache the preflight answer
+      }],
     });
 
     // AWS generates the value; it never appears in code

@@ -3,11 +3,16 @@ export interface ResolverCase {
   resolver: string;                       // file name in lib/graphql/resolvers
   fn: 'request' | 'response';
   name: string;
-  context: { arguments: unknown; result?: unknown };
+  context: { arguments: unknown; result?: unknown; identity?: unknown };
   expect: { result: unknown } | { error: string };
 }
 
 const patientRow = { id: 1, name: 'Test A', ward: 'A1' };
+// Fake Cognito identities; sub values are made-up test UUIDs
+const staffIdentity = { sub: '11111111-1111-1111-1111-111111111111', groups: ['staff'] };
+const adminIdentity = { sub: '22222222-2222-2222-2222-222222222222', groups: ['admin'] };
+const uploadInput = { input: { patientId: '1', contentType: 'PDF' } };
+const uploadUrl = { uploadUrl: 'https://example.com/signed', key: 'patients/1/abc.pdf', expiresAt: '2026-12-14T10:05:00.000Z' };
 const apptRow = { id: 1, patient: 'Test A', doctor: 'Dr B', start_time: '2026-11-28 10:00:00', status: 'booked' };
 
 export const cases: ResolverCase[] = [
@@ -54,4 +59,24 @@ export const cases: ResolverCase[] = [
   { resolver: 'ask-assistant.ts', fn: 'response', name: '429 assistant busy',
     context: { arguments: { question: 'q' }, result: { statusCode: 429, body: 'assistant is busy, please retry shortly' } },
     expect: { error: 'assistant is busy, please retry shortly' } },
+
+  // ---------- getUploadUrl ----------
+  { resolver: 'get-upload-url.ts', fn: 'request', name: 'staff: identity from token, isAdmin false',
+    context: { arguments: uploadInput, identity: staffIdentity },
+    expect: { result: { operation: 'Invoke', payload: {
+      patientId: '1', contentType: 'PDF', callerSub: staffIdentity.sub, isAdmin: false } } } },
+  { resolver: 'get-upload-url.ts', fn: 'request', name: 'admin: isAdmin true',
+    context: { arguments: uploadInput, identity: adminIdentity },
+    expect: { result: { operation: 'Invoke', payload: {
+      patientId: '1', contentType: 'PDF', callerSub: adminIdentity.sub, isAdmin: true } } } },
+  { resolver: 'get-upload-url.ts', fn: 'request', name: 'no groups: isAdmin false',
+    context: { arguments: uploadInput, identity: { sub: staffIdentity.sub, groups: null } },
+    expect: { result: { operation: 'Invoke', payload: {
+      patientId: '1', contentType: 'PDF', callerSub: staffIdentity.sub, isAdmin: false } } } },
+  { resolver: 'get-upload-url.ts', fn: 'response', name: '200 returns upload url',
+    context: { arguments: uploadInput, identity: staffIdentity, result: { statusCode: 200, body: uploadUrl } },
+    expect: { result: uploadUrl } },
+  { resolver: 'get-upload-url.ts', fn: 'response', name: '403 other ward',
+    context: { arguments: uploadInput, identity: staffIdentity, result: { statusCode: 403, body: 'not allowed for this patient' } },
+    expect: { error: 'not allowed for this patient' } },
 ];

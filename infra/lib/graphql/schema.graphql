@@ -43,9 +43,31 @@ input AddPatientInput {
   ward: String!
 }
 
+enum UploadContentType {
+  PDF
+  JPEG
+  PNG
+}
+
+input GetUploadUrlInput {
+  patientId: ID!
+  contentType: UploadContentType!
+}
+
+type UploadUrl {
+  uploadUrl: String!
+  key: String!
+  expiresAt: AWSDateTime!
+}
+
 type Mutation {
   addPatient(input: AddPatientInput!): Patient!
     @aws_auth(cognito_groups: ["admin"])
+
+  # Returns a short-lived presigned S3 PUT URL; the file never passes through Lambda.
+  # Ward check (staff only for patients in their own ward) happens in the Lambda.
+  getUploadUrl(input: GetUploadUrlInput!): UploadUrl!
+    @aws_auth(cognito_groups: ["staff", "admin"])
 }
 
 type Subscription {

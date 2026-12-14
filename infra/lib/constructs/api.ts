@@ -17,6 +17,7 @@ export interface CareDeskApiProps {
   readonly listPatientsFn: lambda.IFunction;
   readonly listAppointmentsFn: lambda.IFunction;
   readonly addPatientFn: lambda.IFunction;
+  readonly getUploadUrlFn: lambda.IFunction;
 }
 
 /**
@@ -105,6 +106,15 @@ export class CareDeskApi extends Construct {
       fieldName: 'addPatient',
       runtime: appsync.FunctionRuntime.JS_1_0_0,
       code: bundleResolver('add-patient.ts'),
+    });
+
+    // AppSync gets lambda:InvokeFunction on GetUploadUrlFn only
+    const uploadUrlDs = this.api.addLambdaDataSource('UploadUrlDs', props.getUploadUrlFn);
+    uploadUrlDs.createResolver('GetUploadUrlResolver', {
+      typeName: 'Mutation',
+      fieldName: 'getUploadUrl',
+      runtime: appsync.FunctionRuntime.JS_1_0_0,
+      code: bundleResolver('get-upload-url.ts'),
     });
   }
 }

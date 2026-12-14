@@ -6,6 +6,8 @@ export interface WebStackProps extends cdk.StackProps {
   /** AppSync endpoint hosts the app talks to; the only API hosts allowed by the CSP. */
   readonly graphqlHost: string;
   readonly realtimeHost: string;
+  /** Docs bucket host; the browser PUTs files there with a presigned URL. */
+  readonly uploadHost: string;
 }
 
 /**
@@ -19,6 +21,7 @@ export class WebStack extends cdk.Stack {
     const site = new WebHosting(this, 'Site', {
       graphqlHost: props.graphqlHost,
       realtimeHost: props.realtimeHost,
+      uploadHost: props.uploadHost,
     });
 
     new cdk.CfnOutput(this, 'SiteBucketName', { value: site.bucket.bucketName });

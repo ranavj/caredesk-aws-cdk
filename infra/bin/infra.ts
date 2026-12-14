@@ -37,6 +37,7 @@ new WebStack(app, `${prefix}-Web`, {
   description: 'CareDesk Angular app: private S3 bucket behind CloudFront',
   graphqlHost: stateless.graphqlHost,
   realtimeHost: stateless.realtimeHost,
+  uploadHost: stateful.bucket.bucketRegionalDomainName,
 });
 
 // Temporary, paid lab: only synthesized when run with `-c docdb=true`

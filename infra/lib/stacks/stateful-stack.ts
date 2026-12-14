@@ -37,7 +37,10 @@ export class StatefulStack extends cdk.Stack {
 
     const network = new Network(this, 'Network');
     const encryption = new Encryption(this, 'Encryption', { logGroupPrefix: props.logGroupPrefix });
-    const storage = new Storage(this, 'Storage', { key: encryption.key });
+    const storage = new Storage(this, 'Storage', {
+      key: encryption.key,
+      allowedOrigins: this.node.getContext('webOrigins'),
+    });
     const auth = new Auth(this, 'Auth', { bucket: storage.bucket, key: encryption.key });
     const database = new Database(this, 'Database', { vpc: network.vpc });
 

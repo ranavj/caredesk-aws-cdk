@@ -9,6 +9,8 @@ export interface WebHostingProps {
   readonly graphqlHost: string;
   /** AppSync realtime host, e.g. <name>.appsync-realtime-api.<region>.amazonaws.com (WebSocket). */
   readonly realtimeHost: string;
+  /** Docs bucket host for presigned uploads, e.g. <bucket>.s3.<region>.amazonaws.com. */
+  readonly uploadHost: string;
 }
 
 /**
@@ -60,7 +62,7 @@ function handler(event) {
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self' 'unsafe-inline'",
-      `connect-src 'self' ${cognito} ${appsyncHttps} ${appsyncWss}`,
+      `connect-src 'self' ${cognito} ${appsyncHttps} ${appsyncWss} https://${props.uploadHost}`,
       "img-src 'self' data:",
       "font-src 'self'",
       "manifest-src 'self'",

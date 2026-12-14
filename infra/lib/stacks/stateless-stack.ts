@@ -118,6 +118,29 @@ export class StatelessStack extends cdk.Stack {
       entry: 'list-appointments.ts', logKey: key, cluster, dbSecret: readerSecret,
     });
 
+    // ---------- Patient file uploads (presigned URL) ----------
+
+    // Reader DB user: the Lambda only runs SELECTs (patient ward + staff_wards)
+    const getUploadUrlFn = new DataApiFunction(this, 'GetUploadUrlFn', {
+      entry: 'get-upload-url.ts', logKey: key, cluster, dbSecret: readerSecret,
+    });
+    getUploadUrlFn.addEnvironment('BUCKET_NAME', bucket.bucketName);
+
+    // The presigned URL carries this role's permission, so allow PUT under patients/ only
+    getUploadUrlFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['s3:PutObject'],
+      resources: [bucket.arnForObjects('patients/*')],
+    }));
+    // The bucket is SSE-KMS: S3 asks KMS for a data key on upload, on behalf of the signer.
+    // Written by hand (not grantPut) to keep it to one action and avoid editing the key policy.
+    getUploadUrlFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['kms:GenerateDataKey'],
+      resources: [key.keyArn],
+      conditions: {
+        StringEquals: { 'kms:ViaService': `s3.${this.region}.amazonaws.com` },
+      },
+    }));
+
     // ---------- AI assistant (Bedrock) ----------
 
     // Guardrail: blocks clinical advice and hides personal data (input and output)
@@ -178,6 +201,7 @@ export class StatelessStack extends cdk.Stack {
       listPatientsFn,
       listAppointmentsFn,
       addPatientFn,
+      getUploadUrlFn,
     });
 
     // ---------- Outputs ----------
@@ -192,6 +216,7 @@ export class StatelessStack extends cdk.Stack {
       AddPatientFunctionName: addPatientFn,
       ListAppointmentsFunctionName: listAppointmentsFn,
       AskAssistantFunctionName: askAssistantFn,
+      GetUploadUrlFunctionName: getUploadUrlFn,
     };
     for (const [name, fn] of Object.entries(outputs)) {
       new cdk.CfnOutput(this, name, { value: fn.functionName });

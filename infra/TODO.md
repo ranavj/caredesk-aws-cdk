@@ -254,7 +254,12 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
 
 ## Phase 7: Files aur audit log
 
-- [ ] S3 presigned URLs se upload/download
+- [~] S3 presigned URLs se upload/download
+  - [x] Upload (2026-12-14): `getUploadUrl` mutation (staff + admin), `GetUploadUrlFn` (reader DB user): ward check via `staff_wards` (migration 003; staff1 → W1), key `patients/{id}/{uuid}.{ext}`, Content-Type signed, 5 min expiry; IAM `s3:PutObject` sirf `patients/*` + `kms:GenerateDataKey` (ViaService s3); bucket CORS (PUT, CloudFront + localhost, origins `cdk.json` context `webOrigins`); CSP `connect-src` + docs bucket host. `eval:resolvers` 17/17
+  - Live: staff1→Rahul URL + PUT 200 (`aws:kms`, bucket key); staff1→Priya/999 `Forbidden`; admin1→Priya URL, 999 `NotFound`
+  - Faisle: staff ko "not found" aur "doosra ward" par ek hi 403 (enumeration); URL kabhi print/log nahi; caller ki pehchaan resolver `ctx.identity` se, input se nahi; ward DB mein (Cognito attribute nahi: ward badalta hai, access token mein custom attribute nahi aata)
+  - Seekh: galat window se token copy → "admin" test staff ka nikla; JWT ke groups check karke pakda. Ek URL = ek key: dobara PUT = overwrite
+  - [ ] Baaki: download URL (`kms:Decrypt`, status list), versioning + lifecycle, upload ke baad size/type check (S3 event), Angular upload UI
 - [ ] Audit log: kisne kya dekha/badla (HIPAA-style), EventBridge + CloudWatch
 - [ ] SES se email notification
 
