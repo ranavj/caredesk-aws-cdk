@@ -30,6 +30,7 @@ const stateless = new StatelessStack(app, `${prefix}-Stateless`, {
   writerSecret: stateful.writerSecret,
   userPool: stateful.userPool,
   anthropicKeySecret: stateful.anthropicKeySecret,
+  auditBus: stateful.auditBus,
 });
 
 new WebStack(app, `${prefix}-Web`, {

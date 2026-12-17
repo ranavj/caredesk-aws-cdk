@@ -1,5 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as rds from 'aws-cdk-lib/aws-rds';
@@ -23,6 +24,7 @@ export interface StatelessStackProps extends cdk.StackProps {
   readonly writerSecret: secretsmanager.ISecret;
   readonly userPool: cognito.IUserPool;
   readonly anthropicKeySecret: secretsmanager.ISecret;
+  readonly auditBus: events.IEventBus;
 }
 
 /**
@@ -39,7 +41,7 @@ export class StatelessStack extends cdk.Stack {
 
   constructor(scope: Construct, id: string, props: StatelessStackProps) {
     super(scope, id, props);
-    const { vpc, key, bucket, demoSecret, cluster, readerSecret, writerSecret, userPool, anthropicKeySecret } = props;
+    const { vpc, key, bucket, demoSecret, cluster, readerSecret, writerSecret, userPool, anthropicKeySecret, auditBus } = props;
 
     // ---------- Documents (S3) ----------
 
@@ -125,6 +127,8 @@ export class StatelessStack extends cdk.Stack {
       entry: 'get-upload-url.ts', logKey: key, cluster, dbSecret: readerSecret,
     });
     getUploadUrlFn.addEnvironment('BUCKET_NAME', bucket.bucketName);
+    getUploadUrlFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
+    auditBus.grantPutEventsTo(getUploadUrlFn); // events:PutEvents on the audit bus only
 
     // The presigned URL carries this role's permission, so allow PUT under patients/ only
     getUploadUrlFn.addToRolePolicy(new iam.PolicyStatement({

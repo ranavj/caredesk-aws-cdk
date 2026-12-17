@@ -1,0 +1,42 @@
+import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
+
+const client = new EventBridgeClient({});
+const BUS_NAME = process.env.AUDIT_BUS_NAME!;
+
+export type AuditAction = 'GET_UPLOAD_URL' | 'LIST_PATIENTS' | 'ADD_PATIENT';
+
+/** One audit record. IDs only: never names, file contents or URLs. */
+export interface AuditEvent {
+  actorSub: string;               // Cognito sub, never the email
+  actorRole: 'staff' | 'admin';
+  action: AuditAction;
+  target: string;                 // e.g. "patient:1"
+  result: 'ALLOWED' | 'DENIED';
+  reason?: string;                // internal only, e.g. "OTHER_WARD" or "NOT_FOUND"
+}
+
+/** Thrown when the audit record could not be written; callers must fail closed (503). */
+export class AuditUnavailableError extends Error {
+  name = 'AuditUnavailableError';
+}
+
+export async function audit(event: AuditEvent): Promise<void> {
+  let failed: number | undefined;
+  try {
+    const out = await client.send(new PutEventsCommand({
+      Entries: [{
+        EventBusName: BUS_NAME,
+        Source: 'caredesk.app',
+        DetailType: 'AuditEvent',
+        Detail: JSON.stringify({ ...event, at: new Date().toISOString() }),
+      }],
+    }));
+    failed = out.FailedEntryCount;
+  } catch {
+    throw new AuditUnavailableError();
+  }
+  // PutEvents can return HTTP 200 while an entry still failed, so check the count too
+  if (failed) {
+    throw new AuditUnavailableError();
+  }
+}

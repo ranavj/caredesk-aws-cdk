@@ -3,6 +3,7 @@ import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { query } from './shared/db';
 import { log } from './shared/log';
+import { audit } from './shared/audit';
 import { errorResponse } from './shared/http';
 
 const s3 = new S3Client({});
@@ -26,6 +27,13 @@ export const handler = async (event: Event) => {
         return { statusCode: 400, body: 'valid patientId and contentType are required' };
     }
 
+    const auditBase = {
+        actorSub: event.callerSub,
+        actorRole: event.isAdmin ? 'admin' : 'staff',
+        action: 'GET_UPLOAD_URL',
+        target: `patient:${patientId}`,
+    } as const;
+
     try {
         const [patient] = await query<{ ward: string }>(
             'SELECT ward FROM patients WHERE id = :id',
@@ -34,6 +42,7 @@ export const handler = async (event: Event) => {
         // Staff get the same 403 for "no such patient" and "other ward",
         // so they cannot probe which patient ids exist (enumeration)
         if (!patient) {
+            await audit({ ...auditBase, result: 'DENIED', reason: 'NOT_FOUND' });
             return event.isAdmin
                 ? { statusCode: 404, body: 'patient not found' }
                 : { statusCode: 403, body: 'not allowed for this patient' };
@@ -50,6 +59,7 @@ export const handler = async (event: Event) => {
             );
             if (rows.length === 0) {
                 log('WARN', 'upload url denied', { patientId });
+                await audit({ ...auditBase, result: 'DENIED', reason: 'OTHER_WARD' });
                 return { statusCode: 403, body: 'not allowed for this patient' };
             }
         }
@@ -62,6 +72,9 @@ export const handler = async (event: Event) => {
             { expiresIn: EXPIRES_IN_SECONDS },
         );
         const expiresAt = new Date(Date.now() + EXPIRES_IN_SECONDS * 1000).toISOString();
+
+        // Record first, then hand out the URL: if the audit write fails, the URL never leaves
+        await audit({ ...auditBase, result: 'ALLOWED' });
 
         log('INFO', 'upload url issued', { patientId, key }); // never log the URL (it works like a token)
         return { statusCode: 200, body: { uploadUrl, key, expiresAt } };

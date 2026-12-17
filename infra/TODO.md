@@ -37,6 +37,17 @@ Goal: har JD skill ko ek chhote, asli project mein hands-on seekhna
   - `~/.zshrc` mein `export AWS_PAGER=""` (pager/suspend wali dikkat khatam)
 - [ ] Har session ke ant mein `npx cdk destroy` (jab tak seekhna chal raha ho, stack rakh sakte hain; kharcha ~0)
 
+## Roadmap (JD ke hisaab se, 2026-12-17)
+
+Kram JD ke weight se: pehle screening sawaal (Q1 LLM guardrail, Q2 audit, Q3 multi-account CI/CD, Q4 dashboard), phir Required, phir Strongly preferred. Maqsad: chaaron sawaalon ka jawab "I built..." se.
+
+1. **Phase 7 poora** (abhi): audit log (Lambda → EventBridge → S3 Object Lock + KMS, CloudTrail data events, denied-spike alarm) → upload complete (download URL + ward check, time-limited sharing link, versioning + lifecycle, S3 event se size/type check, Angular upload UI, `customer` negative test)
+2. **Phase 10 CI/CD + multi-account** (sabse bada gap, JD Required): Organizations (Dev + Prod), GitHub Actions + OIDC, PR par `cdk diff`, manual approval, Jest (B10), pipeline mein `eval:resolvers` + `test:authz` + `redteam`, Prod mein deletion protection
+3. **LLM mazboot** (Q1): deterministic code filter output par (dose pattern + drug list), red-team 30 → 200+ (multi-turn, CI), streaming (AppSync subscription); RAG/KB Jan 2027 quota ke baad
+4. **Phase 9 dashboard** (Q4): aggregate views, `HAVING COUNT(*) >= k` + complementary suppression, tenant id token se, cross-tenant test, Angular Material charts
+5. Beech mein chhote add-ons: SSO (OIDC dev IdP), Web Push, SES email, axe-core CI, load test (100 users), i18n Spanish
+- Abhi nahi: OpenSearch/geospatial (~$100+/mahina, sirf concept), FHIR/EDI/Textract
+
 ## Phase 0: Account aur safety (DONE)
 
 - [x] Naya AWS account, Paid plan par upgrade
@@ -260,7 +271,16 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
   - Faisle: staff ko "not found" aur "doosra ward" par ek hi 403 (enumeration); URL kabhi print/log nahi; caller ki pehchaan resolver `ctx.identity` se, input se nahi; ward DB mein (Cognito attribute nahi: ward badalta hai, access token mein custom attribute nahi aata)
   - Seekh: galat window se token copy → "admin" test staff ka nikla; JWT ke groups check karke pakda. Ek URL = ek key: dobara PUT = overwrite
   - [ ] Baaki: download URL (`kms:Decrypt`, status list), versioning + lifecycle, upload ke baad size/type check (S3 event), Angular upload UI
-- [ ] Audit log: kisne kya dekha/badla (HIPAA-style), EventBridge + CloudWatch
+- [~] Audit log: kisne kya dekha/badla (HIPAA-style), EventBridge + CloudWatch
+  - [x] 1 `lib/lambda/shared/audit.ts` (2026-12-17): `audit()` → EventBridge `PutEvents` (source `caredesk.app`, detail-type `AuditEvent`); shape `actorSub`, `actorRole`, `action`, `target` (`patient:1`, sirf IDs, PHI/naam/URL nahi), `result` ALLOWED/DENIED, `reason` (andar ki asli wajah); **fail closed**: `AuditUnavailableError` → `http.ts` 503. Seekh: PutEvents 200 de kar bhi entry fail ho sakti hai → `FailedEntryCount` check
+  - [x] 2 `lib/constructs/audit.ts` (Stateful): bus `caredesk-audit` → rule → log group `CareDesk-audit` (hamari KMS key, 10 saal, RETAIN) + archive 1 saal
+    - Bug pakda diff mein: L2 `targets.CloudWatchLogGroup` helper Lambda banata tha (`logs:PutResourcePolicy` on `*`) → plain target `{ bind: () => ({ arn }) }` + `logGroup.addToResourcePolicy` (native `AWS::Logs::ResourcePolicy`, principal `events.amazonaws.com`, condition `aws:SourceArn` = hamara rule: confused deputy se bachaav). Seekh: `cdk diff` IAM table log group resource policy nahi dikhati → synth template khud padho
+    - Dhyaan: fixed naam + RETAIN → destroy ke baad redeploy "already exists" (import ya naya naam)
+  - [x] 3 `getUploadUrl` mein audit (2026-12-17): NOT_FOUND / OTHER_WARD / ALLOWED; ALLOWED URL `return` se **pehle**; IAM `grantPutEventsTo` = sirf `events:PutEvents` is bus par. Live: staff1 → 1 ALLOWED, 2 DENIED OTHER_WARD, 999 DENIED NOT_FOUND (`aws logs tail CareDesk-audit`)
+    - Note: EventBridge lifafe mein `account` field (account ID) hota hai → screenshot/chat mein chhupao
+  - [ ] 4 Baaki: `listPatients` (ginti), `addPatient`, `listAppointments`, `askAssistant` (sawaal ka text nahi, sirf blocked)
+  - [ ] 5 CloudWatch alarm: DENIED spike (enumeration)
+  - [ ] 6 S3 Object Lock tijori (Firehose ya export), CloudTrail data events (S3 object access)
 - [ ] SES se email notification
 
 ## Phase 8: Bedrock: RAG aur guardrails

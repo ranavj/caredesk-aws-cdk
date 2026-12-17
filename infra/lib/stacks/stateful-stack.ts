@@ -1,5 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as events from 'aws-cdk-lib/aws-events';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import * as s3 from 'aws-cdk-lib/aws-s3';
@@ -11,6 +12,7 @@ import { Database } from '../constructs/database';
 import { Encryption } from '../constructs/encryption';
 import { Network } from '../constructs/network';
 import { Storage } from '../constructs/storage';
+import { Audit } from '../constructs/audit';
 
 export interface StatefulStackProps extends cdk.StackProps {
   /** Log groups starting with this prefix may use the KMS key (covers both stacks). */
@@ -31,6 +33,7 @@ export class StatefulStack extends cdk.Stack {
   public readonly writerSecret: secretsmanager.ISecret;
   public readonly userPool: cognito.IUserPool;
   public readonly anthropicKeySecret: secretsmanager.ISecret;
+  public readonly auditBus: events.IEventBus;
 
   constructor(scope: Construct, id: string, props: StatefulStackProps) {
     super(scope, id, props);
@@ -41,6 +44,7 @@ export class StatefulStack extends cdk.Stack {
       key: encryption.key,
       allowedOrigins: this.node.getContext('webOrigins'),
     });
+    const audit = new Audit(this, 'Audit', { key: encryption.key, logGroupPrefix: props.logGroupPrefix });
     const auth = new Auth(this, 'Auth', { bucket: storage.bucket, key: encryption.key });
     const database = new Database(this, 'Database', { vpc: network.vpc });
 
@@ -53,7 +57,8 @@ export class StatefulStack extends cdk.Stack {
     this.writerSecret = database.writerSecret;
     this.userPool = auth.userPool;
     this.anthropicKeySecret = storage.anthropicKeySecret;
-    
+    this.auditBus = audit.bus;
+
     new cdk.CfnOutput(this, 'BucketName', { value: storage.bucket.bucketName });
     new cdk.CfnOutput(this, 'UserPoolId', { value: auth.userPool.userPoolId });
     new cdk.CfnOutput(this, 'WebClientId', { value: auth.webClient.userPoolClientId });
