@@ -17,7 +17,18 @@ export const handler = async (event: Event) => {
     return { statusCode: 400, body: 'caller identity is required' };
   }
   try {
-    const rows = await query<Patient>('SELECT id, name, ward FROM patients ORDER BY id');
+    // Admin sees every patient; staff see only patients in their assigned wards.
+    // Filtering in SQL means other wards' rows never leave the database.
+    const rows = event.isAdmin
+      ? await query<Patient>('SELECT id, name, ward FROM patients ORDER BY id')
+      : await query<Patient>(
+          `SELECT p.id, p.name, p.ward
+             FROM patients p
+             JOIN staff_wards sw ON sw.ward = p.ward
+            WHERE sw.user_sub = :sub
+            ORDER BY p.id`,
+          [{ name: 'sub', value: { stringValue: event.callerSub } }],
+        );
 
     // Record first, then return the list: if the audit write fails, no data leaves
     await audit({

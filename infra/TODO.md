@@ -304,7 +304,8 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
   - [x] 4a `listPatients` audit (2026-12-22): resolver `callerSub` + `isAdmin` token se bhejta hai; Lambda query ke baad par `return` se pehle audit likhta hai (`target: patients`, `count`, naam nahi); IAM sirf `events:PutEvents` audit bus par. `eval:resolvers` 18/18. Live: staff1 → `LIST_PATIENTS` ALLOWED, count 11
     - Seekh: UI "database waking up" DB aur audit dono ke 503 par dikhata hai → asli wajah Lambda log mein (`DbUnavailableError` / `AuditUnavailableError`). Alarm ke saath theek karna
   - [ ] 4b Baaki: `addPatient`, `listAppointments`, `askAssistant` (sawaal ka text nahi, sirf blocked)
-    - [ ] Gap mila (2026-12-22): `listPatients` staff ko saare wards ke patients deta hai, jabki upload ward se band hai → list par bhi `staff_wards` filter. Audit se saboot: staff1 (W1) ne 11 patients dekhe
+    - [x] Ward filter (2026-12-22): audit ne dikhaya ki staff1 (W1) ne saare 11 patients dekhe → `listPatients` mein `staff_wards` JOIN (SQL mein, taaki doosre ward ki rows DB se niklein hi nahi); admin ko sab; ward na ho to 0 (default deny). Live: staff1 count 11 → 3, admin1 11
+    - [ ] Gap: `onPatientAdded` naya patient har staff ko bhejta hai → subscribe par wards laakar AppSync subscription filter (`ward` in wards); ward na ho to subscribe mana; admin par filter nahi
   - [ ] 5 CloudWatch alarm: DENIED spike (enumeration)
   - [ ] 6 S3 Object Lock tijori (Firehose ya export), CloudTrail data events (S3 object access)
 - [ ] SES se email notification
