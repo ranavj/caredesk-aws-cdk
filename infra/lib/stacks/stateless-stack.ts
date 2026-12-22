@@ -113,6 +113,10 @@ export class StatelessStack extends cdk.Stack {
     const listPatientsFn = new DataApiFunction(this, 'ListPatientsFn', {
       entry: 'list-patients.ts', logKey: key, cluster, dbSecret: readerSecret,
     });
+
+    listPatientsFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
+    auditBus.grantPutEventsTo(listPatientsFn); // events:PutEvents on the audit bus only
+
     const addPatientFn = new DataApiFunction(this, 'AddPatientFn', {
       entry: 'add-patient.ts', logKey: key, cluster, dbSecret: writerSecret,
     });

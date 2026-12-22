@@ -13,6 +13,7 @@ export interface AuditEvent {
   target: string;                 // e.g. "patient:1"
   result: 'ALLOWED' | 'DENIED';
   reason?: string;                // internal only, e.g. "OTHER_WARD" or "NOT_FOUND"
+  count?: number;                 // how many records a list returned
 }
 
 /** Thrown when the audit record could not be written; callers must fail closed (503). */

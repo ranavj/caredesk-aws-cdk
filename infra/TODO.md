@@ -37,6 +37,29 @@ Goal: har JD skill ko ek chhote, asli project mein hands-on seekhna
   - `~/.zshrc` mein `export AWS_PAGER=""` (pager/suspend wali dikkat khatam)
 - [ ] Har session ke ant mein `npx cdk destroy` (jab tak seekhna chal raha ho, stack rakh sakte hain; kharcha ~0)
 
+## 10 hafte ka plan (2026-12-22 → 2027-02-28)
+
+Target: Full-Stack Engineer (Angular + AWS Serverless) role, Feb ant tak interview ready. 5 ghante roz, hafte mein 6 din.
+Roz: 2.5h project · 1h todna + theek karna / AWS gehrai · 1h DSA ya JS/Angular (ek-ek din) · 30 min English mein samjhana + notes.
+
+| Hafta | Banana | Todkar seekhna |
+|---|---|---|
+| 1 · 22-27 Dec | Audit poora, denied alarm, download URL, upload UI | IAM permission hatao, logs se wajah |
+| 2 · 28 Dec-3 Jan | Jest, GitHub Actions + OIDC, PR par `cdk diff` | Kharab build pipeline mein roko |
+| 3 · 4-10 Jan | Dev/Prod accounts, approval, rollback | Galat deploy, phir rollback |
+| 4 · 11-17 Jan | Dashboards, tracing, load test, SQL indexes | Slow query, Lambda throttling |
+| 5 · 18-24 Jan | Booking + Wallet: API Gateway, DynamoDB, transactions, idempotency | Do log ek hi slot book karein |
+| 6 · 25-31 Jan | SQS, DLQ, Step Functions, refund flow | Payment hua, booking fail |
+| 7 · 1-7 Feb | Docker, ECS Fargate, ek hissa Terraform se | Container crash, health check fail |
+| 8 · 8-14 Feb | AWS Developer Associate taiyaari + exam | |
+| 9 · 15-21 Feb | System design: 6 problems | |
+| 10 · 22-28 Feb | Mock interviews, resume, kamzor topics | |
+
+- Har hafte ka saboot: chalta feature + tests, ek incident note (kya toota, kaise pakda, fix, aage kaise rokein), ek 2-minute kahani
+- Apply hafta 4 se shuru. Peeche rahein to pehle Terraform, phir ECS kaato; CI/CD, SQS, IAM, system design nahi
+- ECS, load balancer, Aurora kaam ke baad usi din band. Bedrock quota Jan mein dobara maangna (mile to RAG hafta 4 ya 9)
+- Neeche ka JD roadmap features ki detail ke liye hai; kram is plan se
+
 ## Roadmap (JD ke hisaab se, 2026-12-17)
 
 Kram JD ke weight se: pehle screening sawaal (Q1 LLM guardrail, Q2 audit, Q3 multi-account CI/CD, Q4 dashboard), phir Required, phir Strongly preferred. Maqsad: chaaron sawaalon ka jawab "I built..." se.
@@ -278,7 +301,10 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
     - Dhyaan: fixed naam + RETAIN → destroy ke baad redeploy "already exists" (import ya naya naam)
   - [x] 3 `getUploadUrl` mein audit (2026-12-17): NOT_FOUND / OTHER_WARD / ALLOWED; ALLOWED URL `return` se **pehle**; IAM `grantPutEventsTo` = sirf `events:PutEvents` is bus par. Live: staff1 → 1 ALLOWED, 2 DENIED OTHER_WARD, 999 DENIED NOT_FOUND (`aws logs tail CareDesk-audit`)
     - Note: EventBridge lifafe mein `account` field (account ID) hota hai → screenshot/chat mein chhupao
-  - [ ] 4 Baaki: `listPatients` (ginti), `addPatient`, `listAppointments`, `askAssistant` (sawaal ka text nahi, sirf blocked)
+  - [x] 4a `listPatients` audit (2026-12-22): resolver `callerSub` + `isAdmin` token se bhejta hai; Lambda query ke baad par `return` se pehle audit likhta hai (`target: patients`, `count`, naam nahi); IAM sirf `events:PutEvents` audit bus par. `eval:resolvers` 18/18. Live: staff1 → `LIST_PATIENTS` ALLOWED, count 11
+    - Seekh: UI "database waking up" DB aur audit dono ke 503 par dikhata hai → asli wajah Lambda log mein (`DbUnavailableError` / `AuditUnavailableError`). Alarm ke saath theek karna
+  - [ ] 4b Baaki: `addPatient`, `listAppointments`, `askAssistant` (sawaal ka text nahi, sirf blocked)
+    - [ ] Gap mila (2026-12-22): `listPatients` staff ko saare wards ke patients deta hai, jabki upload ward se band hai → list par bhi `staff_wards` filter. Audit se saboot: staff1 (W1) ne 11 patients dekhe
   - [ ] 5 CloudWatch alarm: DENIED spike (enumeration)
   - [ ] 6 S3 Object Lock tijori (Firehose ya export), CloudTrail data events (S3 object access)
 - [ ] SES se email notification

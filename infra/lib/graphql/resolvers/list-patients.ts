@@ -1,12 +1,17 @@
-import { util, type Context } from '@aws-appsync/utils';
+import { util, type Context, type AppSyncIdentityCognito } from '@aws-appsync/utils';
 
 type LambdaResult = { statusCode: number; body: unknown };
 
-/** listPatients takes no arguments, so the Lambda gets an empty event. */
-export function request(_ctx: Context) {
+/** Caller identity comes from the verified Cognito token, so the Lambda can audit who asked. */
+export function request(ctx: Context) {
+  const identity = ctx.identity as AppSyncIdentityCognito;
+  const groups = identity.groups || [];
   return {
     operation: 'Invoke' as const,
-    payload: {},
+    payload: {
+      callerSub: identity.sub,
+      isAdmin: groups.includes('admin'),
+    },
   };
 }
 

@@ -17,9 +17,12 @@ const apptRow = { id: 1, patient: 'Test A', doctor: 'Dr B', start_time: '2026-11
 
 export const cases: ResolverCase[] = [
   // ---------- listPatients ----------
-  { resolver: 'list-patients.ts', fn: 'request', name: 'empty payload',
-    context: { arguments: {} },
-    expect: { result: { operation: 'Invoke', payload: {} } } },
+  { resolver: 'list-patients.ts', fn: 'request', name: 'staff: identity from token, isAdmin false',
+    context: { arguments: {}, identity: staffIdentity },
+    expect: { result: { operation: 'Invoke', payload: { callerSub: staffIdentity.sub, isAdmin: false } } } },
+  { resolver: 'list-patients.ts', fn: 'request', name: 'admin: isAdmin true',
+    context: { arguments: {}, identity: adminIdentity },
+    expect: { result: { operation: 'Invoke', payload: { callerSub: adminIdentity.sub, isAdmin: true } } } },
   { resolver: 'list-patients.ts', fn: 'response', name: '200 returns rows',
     context: { arguments: {}, result: { statusCode: 200, body: [patientRow] } },
     expect: { result: [patientRow] } },
