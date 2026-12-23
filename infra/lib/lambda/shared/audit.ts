@@ -11,9 +11,10 @@ export interface AuditEvent {
   actorRole: 'staff' | 'admin';
   action: AuditAction;
   target: string;                 // e.g. "patient:1"
-  result: 'ALLOWED' | 'DENIED';
+  result: 'ATTEMPTED' | 'ALLOWED' | 'DENIED'; // ATTEMPTED: written before a change is made
   reason?: string;                // internal only, e.g. "OTHER_WARD" or "NOT_FOUND"
   count?: number;                 // how many records a list returned
+  requestId?: string;             // links the ATTEMPTED and ALLOWED records of one request
 }
 
 /** Thrown when the audit record could not be written; callers must fail closed (503). */

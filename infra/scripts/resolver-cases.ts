@@ -42,9 +42,10 @@ export const cases: ResolverCase[] = [
     expect: { error: 'date must be in YYYY-MM-DD format' } },
 
   // ---------- addPatient ----------
-  { resolver: 'add-patient.ts', fn: 'request', name: 'input becomes payload',
-    context: { arguments: { input: { name: 'Test A', ward: 'A1' } } },
-    expect: { result: { operation: 'Invoke', payload: { name: 'Test A', ward: 'A1' } } } },
+  { resolver: 'add-patient.ts', fn: 'request', name: 'input plus caller identity',
+    context: { arguments: { input: { name: 'Test A', ward: 'A1' } }, identity: adminIdentity },
+    expect: { result: { operation: 'Invoke', payload: {
+      name: 'Test A', ward: 'A1', callerSub: adminIdentity.sub, isAdmin: true } } } },
   { resolver: 'add-patient.ts', fn: 'response', name: '201 returns full patient',
     context: { arguments: { input: { name: 'Test A', ward: 'A1' } }, result: { statusCode: 201, body: { id: 1 } } },
     expect: { result: patientRow } },

@@ -1,13 +1,20 @@
-import { util, type Context } from '@aws-appsync/utils';
+import { util, type Context, type AppSyncIdentityCognito } from '@aws-appsync/utils';
 
 type Args = { input: { name: string; ward: string } };
 type LambdaResult = { statusCode: number; body: unknown };
 
-/** The Lambda expects { name, ward } at the top level, so we pass the input object as is. */
+/** Sends the input plus the caller's identity, which comes from the verified Cognito token. */
 export function request(ctx: Context<Args>) {
+  const identity = ctx.identity as AppSyncIdentityCognito;
+  const groups = identity.groups || [];
   return {
     operation: 'Invoke' as const,
-    payload: ctx.args.input,
+    payload: {
+      name: ctx.args.input.name,
+      ward: ctx.args.input.ward,
+      callerSub: identity.sub,
+      isAdmin: groups.includes('admin'),
+    },
   };
 }
 

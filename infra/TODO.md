@@ -303,7 +303,9 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
     - Note: EventBridge lifafe mein `account` field (account ID) hota hai → screenshot/chat mein chhupao
   - [x] 4a `listPatients` audit (2026-12-22): resolver `callerSub` + `isAdmin` token se bhejta hai; Lambda query ke baad par `return` se pehle audit likhta hai (`target: patients`, `count`, naam nahi); IAM sirf `events:PutEvents` audit bus par. `eval:resolvers` 18/18. Live: staff1 → `LIST_PATIENTS` ALLOWED, count 11
     - Seekh: UI "database waking up" DB aur audit dono ke 503 par dikhata hai → asli wajah Lambda log mein (`DbUnavailableError` / `AuditUnavailableError`). Alarm ke saath theek karna
-  - [ ] 4b Baaki: `addPatient`, `listAppointments`, `askAssistant` (sawaal ka text nahi, sirf blocked)
+  - [ ] 4b Baaki: `listAppointments`, `askAssistant` (sawaal ka text nahi, sirf blocked)
+    - [x] `addPatient` audit (2026-12-23): `ATTEMPTED` → INSERT → `ALLOWED`, dono same `requestId`; pehla audit fail → save nahi (503); doosra fail → sirf ERROR log, user ko 201 (warna retry se duplicate). Live: patient 16, dono records, naam nahi
+      - [ ] Duplicate ka khatra: jawab aane se pehle timeout ho aur admin dobara dabaye → idempotency key; aage outbox pattern
     - [x] Ward filter (2026-12-22): audit ne dikhaya ki staff1 (W1) ne saare 11 patients dekhe → `listPatients` mein `staff_wards` JOIN (SQL mein, taaki doosre ward ki rows DB se niklein hi nahi); admin ko sab; ward na ho to 0 (default deny). Live: staff1 count 11 → 3, admin1 11
     - [x] `onPatientAdded` ward filter (2026-12-23): subscribe par `GetMyWardsFn` (reader secret) wards laata hai → resolver `extensions.setSubscriptionFilter` (`ward` in wards); ward na ho ya DB fail → subscribe mana (fail closed); admin par filter nahi. Resolver tests 23/23. Live: admin ne W2 phir W1 patient joda → staff1 ko sirf W1 live aaya
       - [ ] Seema: AppSync `in` mein max 5 values → 5 se zyada wards wale staff ke liye alag hal
