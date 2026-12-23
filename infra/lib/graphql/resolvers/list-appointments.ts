@@ -1,14 +1,20 @@
-import { util, type Context } from '@aws-appsync/utils';
+import { util, type Context, type AppSyncIdentityCognito } from '@aws-appsync/utils';
 
 type Args = { date: string };
 type Row = { id: number; patient: string; doctor: string; start_time: string; status: string };
 type LambdaResult = { statusCode: number; body: unknown };
 
-/** Passes the GraphQL date argument to the Lambda as { date }. */
+/** Sends the date plus the caller's identity, which comes from the verified Cognito token. */
 export function request(ctx: Context<Args>) {
+  const identity = ctx.identity as AppSyncIdentityCognito;
+  const groups = identity.groups || [];
   return {
     operation: 'Invoke' as const,
-    payload: { date: ctx.args.date },
+    payload: {
+      date: ctx.args.date,
+      callerSub: identity.sub,
+      isAdmin: groups.includes('admin'),
+    },
   };
 }
 

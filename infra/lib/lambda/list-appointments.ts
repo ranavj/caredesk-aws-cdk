@@ -1,6 +1,8 @@
 import { query } from './shared/db';
 import { log } from './shared/log';
 import { errorResponse } from './shared/http';
+import { audit } from './shared/audit';
+
 interface Appointment {
   id: number;
   patient: string;
@@ -9,7 +11,13 @@ interface Appointment {
   status: 'booked' | 'done' | 'cancelled';
 }
 
-export const handler = async (event: { date?: string }) => {
+// callerSub and isAdmin come from the resolver (ctx.identity), never from the browser
+type Event = { date?: string; callerSub?: string; isAdmin?: boolean };
+
+export const handler = async (event: Event) => {
+  if (!event.callerSub) {
+    return { statusCode: 400, body: 'caller identity is required' };
+  }
   // Default to today's date in UTC (YYYY-MM-DD)
   const day = event.date ?? new Date().toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
@@ -26,6 +34,17 @@ export const handler = async (event: { date?: string }) => {
         ORDER BY a.start_time`,
       [{ name: 'day', value: { stringValue: day }, typeHint: 'DATE' }],
     );
+
+    // Record first, then return the list: if the audit write fails, no data leaves
+    await audit({
+      actorSub: event.callerSub,
+      actorRole: event.isAdmin ? 'admin' : 'staff',
+      action: 'LIST_APPOINTMENTS',
+      target: `appointments:${day}`,
+      result: 'ALLOWED',
+      count: rows.length,
+    });
+
     log('INFO', 'list appointments ok', { day, count: rows.length });
     return { statusCode: 200, body: rows };
   } catch (err) {

@@ -31,9 +31,14 @@ export const cases: ResolverCase[] = [
     expect: { error: 'database is starting, please retry shortly' } },
 
   // ---------- listAppointments ----------
-  { resolver: 'list-appointments.ts', fn: 'request', name: 'passes date',
-    context: { arguments: { date: '2026-11-28' } },
-    expect: { result: { operation: 'Invoke', payload: { date: '2026-11-28' } } } },
+  { resolver: 'list-appointments.ts', fn: 'request', name: 'staff: date plus identity',
+    context: { arguments: { date: '2026-11-28' }, identity: staffIdentity },
+    expect: { result: { operation: 'Invoke', payload: {
+      date: '2026-11-28', callerSub: staffIdentity.sub, isAdmin: false } } } },
+  { resolver: 'list-appointments.ts', fn: 'request', name: 'admin: isAdmin true',
+    context: { arguments: { date: '2026-11-28' }, identity: adminIdentity },
+    expect: { result: { operation: 'Invoke', payload: {
+      date: '2026-11-28', callerSub: adminIdentity.sub, isAdmin: true } } } },
   { resolver: 'list-appointments.ts', fn: 'response', name: 'maps DB row to GraphQL shape',
     context: { arguments: { date: '2026-11-28' }, result: { statusCode: 200, body: [apptRow] } },
     expect: { result: [{ id: 1, patient: 'Test A', doctor: 'Dr B', startTime: '2026-11-28T10:00:00Z', status: 'BOOKED' }] } },

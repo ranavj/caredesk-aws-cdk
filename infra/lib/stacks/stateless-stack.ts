@@ -131,6 +131,8 @@ export class StatelessStack extends cdk.Stack {
     const listAppointmentsFn = new DataApiFunction(this, 'ListAppointmentsFn', {
       entry: 'list-appointments.ts', logKey: key, cluster, dbSecret: readerSecret,
     });
+    listAppointmentsFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
+    auditBus.grantPutEventsTo(listAppointmentsFn); // events:PutEvents on the audit bus only
 
     // ---------- Patient file uploads (presigned URL) ----------
 
