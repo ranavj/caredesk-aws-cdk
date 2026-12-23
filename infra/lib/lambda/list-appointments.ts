@@ -25,15 +25,31 @@ export const handler = async (event: Event) => {
   }
 
   try {
-    const rows = await query<Appointment>(
-      `SELECT a.id, p.name AS patient, d.name AS doctor, a.start_time, a.status
-         FROM appointments a
-         JOIN patients p ON p.id = a.patient_id
-         JOIN doctors d  ON d.id = a.doctor_id
-        WHERE a.start_time >= :day AND a.start_time < :day + INTERVAL 1 DAY
-        ORDER BY a.start_time`,
-      [{ name: 'day', value: { stringValue: day }, typeHint: 'DATE' }],
-    );
+    const dayParam = { name: 'day', value: { stringValue: day }, typeHint: 'DATE' as const };
+
+    // Admin sees every appointment; staff see only those of patients in their assigned wards.
+    // Filtering in SQL means other wards' rows never leave the database.
+    const rows = event.isAdmin
+      ? await query<Appointment>(
+          `SELECT a.id, p.name AS patient, d.name AS doctor, a.start_time, a.status
+             FROM appointments a
+             JOIN patients p ON p.id = a.patient_id
+             JOIN doctors d  ON d.id = a.doctor_id
+            WHERE a.start_time >= :day AND a.start_time < :day + INTERVAL 1 DAY
+            ORDER BY a.start_time`,
+          [dayParam],
+        )
+      : await query<Appointment>(
+          `SELECT a.id, p.name AS patient, d.name AS doctor, a.start_time, a.status
+             FROM appointments a
+             JOIN patients p ON p.id = a.patient_id
+             JOIN doctors d  ON d.id = a.doctor_id
+             JOIN staff_wards sw ON sw.ward = p.ward
+            WHERE sw.user_sub = :sub
+              AND a.start_time >= :day AND a.start_time < :day + INTERVAL 1 DAY
+            ORDER BY a.start_time`,
+          [dayParam, { name: 'sub', value: { stringValue: event.callerSub } }],
+        );
 
     // Record first, then return the list: if the audit write fails, no data leaves
     await audit({
