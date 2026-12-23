@@ -82,4 +82,21 @@ export const cases: ResolverCase[] = [
   { resolver: 'get-upload-url.ts', fn: 'response', name: '403 other ward',
     context: { arguments: uploadInput, identity: staffIdentity, result: { statusCode: 403, body: 'not allowed for this patient' } },
     expect: { error: 'not allowed for this patient' } },
+
+  // ---------- onPatientAdded (subscription) ----------
+  { resolver: 'on-patient-added.ts', fn: 'request', name: 'staff: looks up own wards',
+    context: { arguments: {}, identity: staffIdentity },
+    expect: { result: { operation: 'Invoke', payload: { callerSub: staffIdentity.sub } } } },
+  { resolver: 'on-patient-added.ts', fn: 'request', name: 'admin: skips the lookup, no filter',
+    context: { arguments: {}, identity: adminIdentity },
+    expect: { result: null } },
+  { resolver: 'on-patient-added.ts', fn: 'response', name: 'wards found: subscribe allowed',
+    context: { arguments: {}, identity: staffIdentity, result: { statusCode: 200, body: ['W1'] } },
+    expect: { result: null } },
+  { resolver: 'on-patient-added.ts', fn: 'response', name: 'no ward: subscribe rejected',
+    context: { arguments: {}, identity: staffIdentity, result: { statusCode: 200, body: [] } },
+    expect: { error: 'no ward assigned' } },
+  { resolver: 'on-patient-added.ts', fn: 'response', name: '503: subscribe rejected (fail closed)',
+    context: { arguments: {}, identity: staffIdentity, result: { statusCode: 503, body: 'database is starting, please retry shortly' } },
+    expect: { error: 'database is starting, please retry shortly' } },
 ];

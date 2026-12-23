@@ -305,7 +305,10 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
     - Seekh: UI "database waking up" DB aur audit dono ke 503 par dikhata hai → asli wajah Lambda log mein (`DbUnavailableError` / `AuditUnavailableError`). Alarm ke saath theek karna
   - [ ] 4b Baaki: `addPatient`, `listAppointments`, `askAssistant` (sawaal ka text nahi, sirf blocked)
     - [x] Ward filter (2026-12-22): audit ne dikhaya ki staff1 (W1) ne saare 11 patients dekhe → `listPatients` mein `staff_wards` JOIN (SQL mein, taaki doosre ward ki rows DB se niklein hi nahi); admin ko sab; ward na ho to 0 (default deny). Live: staff1 count 11 → 3, admin1 11
-    - [ ] Gap: `onPatientAdded` naya patient har staff ko bhejta hai → subscribe par wards laakar AppSync subscription filter (`ward` in wards); ward na ho to subscribe mana; admin par filter nahi
+    - [x] `onPatientAdded` ward filter (2026-12-23): subscribe par `GetMyWardsFn` (reader secret) wards laata hai → resolver `extensions.setSubscriptionFilter` (`ward` in wards); ward na ho ya DB fail → subscribe mana (fail closed); admin par filter nahi. Resolver tests 23/23. Live: admin ne W2 phir W1 patient joda → staff1 ko sirf W1 live aaya
+      - [ ] Seema: AppSync `in` mein max 5 values → 5 se zyada wards wale staff ke liye alag hal
+      - [ ] Seema: filter judte waqt lagta hai → ward badalne/hatane par purana filter page reload tak chalta hai
+      - [ ] UI: Refresh button live connection dobara nahi jodta (DB so raha ho to subscribe fail) → reconnect jodna
   - [ ] 5 CloudWatch alarm: DENIED spike (enumeration)
   - [ ] 6 S3 Object Lock tijori (Firehose ya export), CloudTrail data events (S3 object access)
 - [ ] SES se email notification

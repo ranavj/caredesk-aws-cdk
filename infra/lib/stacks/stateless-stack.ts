@@ -117,6 +117,11 @@ export class StatelessStack extends cdk.Stack {
     listPatientsFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
     auditBus.grantPutEventsTo(listPatientsFn); // events:PutEvents on the audit bus only
 
+    // Used by the onPatientAdded subscription to filter live updates by ward
+    const getMyWardsFn = new DataApiFunction(this, 'GetMyWardsFn', {
+      entry: 'get-my-wards.ts', logKey: key, cluster, dbSecret: readerSecret,
+    });
+
     const addPatientFn = new DataApiFunction(this, 'AddPatientFn', {
       entry: 'add-patient.ts', logKey: key, cluster, dbSecret: writerSecret,
     });
@@ -210,6 +215,7 @@ export class StatelessStack extends cdk.Stack {
       listAppointmentsFn,
       addPatientFn,
       getUploadUrlFn,
+      getMyWardsFn,
     });
 
     // ---------- Outputs ----------
@@ -225,6 +231,7 @@ export class StatelessStack extends cdk.Stack {
       ListAppointmentsFunctionName: listAppointmentsFn,
       AskAssistantFunctionName: askAssistantFn,
       GetUploadUrlFunctionName: getUploadUrlFn,
+      GetMyWardsFunctionName: getMyWardsFn,
     };
     for (const [name, fn] of Object.entries(outputs)) {
       new cdk.CfnOutput(this, name, { value: fn.functionName });
