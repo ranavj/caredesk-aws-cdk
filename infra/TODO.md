@@ -303,7 +303,8 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
     - Note: EventBridge lifafe mein `account` field (account ID) hota hai → screenshot/chat mein chhupao
   - [x] 4a `listPatients` audit (2026-12-22): resolver `callerSub` + `isAdmin` token se bhejta hai; Lambda query ke baad par `return` se pehle audit likhta hai (`target: patients`, `count`, naam nahi); IAM sirf `events:PutEvents` audit bus par. `eval:resolvers` 18/18. Live: staff1 → `LIST_PATIENTS` ALLOWED, count 11
     - Seekh: UI "database waking up" DB aur audit dono ke 503 par dikhata hai → asli wajah Lambda log mein (`DbUnavailableError` / `AuditUnavailableError`). Alarm ke saath theek karna
-  - [ ] 4b Baaki: `askAssistant` (sawaal ka text nahi, sirf blocked)
+  - [x] 4b Baaki features ka audit (2026-12-24)
+    - [x] `askAssistant` audit (2026-12-24): `ALLOWED` / `DENIED` + `INPUT_BLOCKED` | `OUTPUT_BLOCKED`; sawaal ya jawab ka text kabhi nahi (PHI); audit fail → jawab nahi (503). Live: ek ALLOWED, ek INPUT_BLOCKED
     - [x] `listAppointments` audit (2026-12-23): target `appointments:<date>` + count, naam nahi; fail closed
       - [x] Ward filter (2026-12-23): audit count ne gap pakda (staff1 W1 ko 2026-11-28 par 2 mile) → SQL mein `staff_wards` JOIN (`p.ward`); admin ko sab, ward na ho to 0. Live: staff1 2 → 1 (sirf W1)
     - [x] `addPatient` audit (2026-12-23): `ATTEMPTED` → INSERT → `ALLOWED`, dono same `requestId`; pehla audit fail → save nahi (503); doosra fail → sirf ERROR log, user ko 201 (warna retry se duplicate). Live: patient 16, dono records, naam nahi

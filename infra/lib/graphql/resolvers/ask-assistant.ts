@@ -1,13 +1,19 @@
-import { util, type Context } from '@aws-appsync/utils';
+import { util, type Context, type AppSyncIdentityCognito } from '@aws-appsync/utils';
 
 type Args = { question: string };
 type LambdaResult = { statusCode: number; body: unknown };
 
-/** Builds the Lambda event from the GraphQL arguments. */
+/** Sends the question plus the caller's identity, which comes from the verified Cognito token. */
 export function request(ctx: Context<Args>) {
+  const identity = ctx.identity as AppSyncIdentityCognito;
+  const groups = identity.groups || [];
   return {
     operation: 'Invoke' as const,
-    payload: { question: ctx.args.question },
+    payload: {
+      question: ctx.args.question,
+      callerSub: identity.sub,
+      isAdmin: groups.includes('admin'),
+    },
   };
 }
 

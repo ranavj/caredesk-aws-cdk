@@ -190,6 +190,9 @@ export class StatelessStack extends cdk.Stack {
       ],
     }));
 
+    askAssistantFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
+    auditBus.grantPutEventsTo(askAssistantFn); // events:PutEvents on the audit bus only
+
     // Only this guardrail, only the check action (no create/update/delete)
     askAssistantFn.addToRolePolicy(new iam.PolicyStatement({
       actions: ['bedrock:ApplyGuardrail'],

@@ -7,6 +7,7 @@ import {
 } from '@aws-sdk/client-bedrock-runtime';
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { log } from './shared/log';
+import { audit, AuditUnavailableError, type AuditEvent } from './shared/audit';
 
 type Provider = 'anthropic' | 'bedrock' | 'mock';
 const PROVIDER = (process.env.MODEL_PROVIDER ?? 'mock') as Provider;
@@ -105,15 +106,28 @@ async function askModel(question: string): Promise<ModelResult> {
 
 // ---------- Handler ----------
 
-export const handler = async (event: { question?: string }) => {
+// callerSub and isAdmin come from the resolver (ctx.identity), never from the browser
+type Event = { question?: string; callerSub?: string; isAdmin?: boolean };
+
+export const handler = async (event: Event) => {
+  if (!event.callerSub) return { statusCode: 400, body: 'caller identity is required' };
   const question = event.question?.trim();
   if (!question) return { statusCode: 400, body: 'question is required' };
   if (question.length > 500) return { statusCode: 400, body: 'question is too long (max 500 characters)' };
+
+  // Never add the question or the answer here: staff may type patient details (PHI)
+  const who: Pick<AuditEvent, 'actorSub' | 'actorRole' | 'action' | 'target'> = {
+    actorSub: event.callerSub,
+    actorRole: event.isAdmin ? 'admin' : 'staff',
+    action: 'ASK_ASSISTANT',
+    target: 'assistant',
+  };
 
   try {
     // 1) Check the question before it reaches the model
     const input = await checkText(question, 'INPUT');
     if (input.blocked) {
+      await audit({ ...who, result: 'DENIED', reason: 'INPUT_BLOCKED' });
       log('INFO', 'assistant blocked', { stage: 'input' });
       return { statusCode: 200, body: { answer: input.text, blocked: true } };
     }
@@ -123,6 +137,12 @@ export const handler = async (event: { question?: string }) => {
 
     // 3) Check the answer before it reaches the user
     const output = await checkText(model.text, 'OUTPUT');
+
+    // 4) Record the outcome before replying: if the audit write fails, no answer leaves
+    await audit(output.blocked
+      ? { ...who, result: 'DENIED', reason: 'OUTPUT_BLOCKED' }
+      : { ...who, result: 'ALLOWED' });
+
     log('INFO', 'assistant ok', {
       provider: PROVIDER,
       inputTokens: model.inputTokens,
@@ -134,6 +154,10 @@ export const handler = async (event: { question?: string }) => {
   } catch (err) {
     if (err instanceof GuardrailUnavailableError) {
       return { statusCode: 503, headers: { 'Retry-After': '30' }, body: 'safety check unavailable, please retry shortly' };
+    }
+    if (err instanceof AuditUnavailableError) {
+      log('ERROR', 'assistant audit failed', { error: err.name });
+      return { statusCode: 503, body: 'service temporarily unavailable, please retry' };
     }
     // Status check (not instanceof): works for both the Anthropic and the Bedrock client
     if ((err as { status?: number }).status === 429) {

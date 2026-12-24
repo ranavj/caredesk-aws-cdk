@@ -59,9 +59,10 @@ export const cases: ResolverCase[] = [
     expect: { error: 'name and ward are required' } },
 
   // ---------- askAssistant ----------
-  { resolver: 'ask-assistant.ts', fn: 'request', name: 'passes question',
-    context: { arguments: { question: 'What is a handover?' } },
-    expect: { result: { operation: 'Invoke', payload: { question: 'What is a handover?' } } } },
+  { resolver: 'ask-assistant.ts', fn: 'request', name: 'question plus identity',
+    context: { arguments: { question: 'What is a handover?' }, identity: staffIdentity },
+    expect: { result: { operation: 'Invoke', payload: {
+      question: 'What is a handover?', callerSub: staffIdentity.sub, isAdmin: false } } } },
   { resolver: 'ask-assistant.ts', fn: 'response', name: '200 returns answer',
     context: { arguments: { question: 'q' }, result: { statusCode: 200, body: { answer: 'ok', blocked: false } } },
     expect: { result: { answer: 'ok', blocked: false } } },
