@@ -13,6 +13,7 @@ import { Encryption } from '../constructs/encryption';
 import { Network } from '../constructs/network';
 import { Storage } from '../constructs/storage';
 import { Audit } from '../constructs/audit';
+import { DeniedAccessAlarm } from '../constructs/denied-access-alarm';
 
 export interface StatefulStackProps extends cdk.StackProps {
   /** Log groups starting with this prefix may use the KMS key (covers both stacks). */
@@ -45,6 +46,7 @@ export class StatefulStack extends cdk.Stack {
       allowedOrigins: this.node.getContext('webOrigins'),
     });
     const audit = new Audit(this, 'Audit', { key: encryption.key, logGroupPrefix: props.logGroupPrefix });
+    new DeniedAccessAlarm(this, 'DeniedAccessAlarm', { auditLogGroup: audit.logGroup });
     const auth = new Auth(this, 'Auth', { bucket: storage.bucket, key: encryption.key });
     const database = new Database(this, 'Database', { vpc: network.vpc });
 

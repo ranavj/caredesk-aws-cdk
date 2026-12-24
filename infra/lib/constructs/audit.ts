@@ -18,6 +18,7 @@ export interface AuditProps {
  */
 export class Audit extends Construct {
   public readonly bus: events.EventBus;
+  public readonly logGroup: logs.ILogGroup;
 
   constructor(scope: Construct, id: string, props: AuditProps) {
     super(scope, id);
@@ -30,6 +31,7 @@ export class Audit extends Construct {
       retention: logs.RetentionDays.TEN_YEARS,  // HIPAA-style records are kept for years
       removalPolicy: cdk.RemovalPolicy.RETAIN,   // survives even cdk destroy
     });
+    this.logGroup = logGroup;
 
     const rule = new events.Rule(this, 'AuditRule', {
       eventBus: this.bus,
