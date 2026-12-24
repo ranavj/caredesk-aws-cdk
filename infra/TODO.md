@@ -317,7 +317,9 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
   - [x] 5 CloudWatch alarm (2026-12-24): DENIED spike (enumeration): metric filter (sirf `OTHER_WARD` / `NOT_FOUND`) → alarm 5 minute mein 5. Live: staff1 ne patient 2, 901-904 maange → 5 DENIED, ~65 second mein OK → ALARM
     - [ ] Email (SNS) ruka hua (2026-12-24): organization SCP `sns:CreateTopic` ko explicit deny karti hai → deploy rollback. Management account ka root login "does not exist" kehta hai → AWS Support case (Account and billing); access milne par SNS topic + email jodna
     - [ ] Dheemi enumeration (har 2 minute mein 1) is alarm se bach jati hai → lambi window ya per-user ginti
-    - [ ] Ek request mein bahut saare alias (500 × `getUploadUrl`) → AppSync `resolverCountLimit` + WAF rate limit
+    - [x] Alias hamla (ek request mein 500 × `getUploadUrl`): `resolverCountLimit: 5` (2026-12-24; web app ek request mein 1 hi field maangta hai). Live: 1 field → data; 6 alias → `ResolverExecutionLimitReached`, data null
+      - Seekh (audit log se gina): limit poori request pehle se nahi rokti. 6 alag tareekh → 5 chale, 6th ruka, client ko `data: null`. 6 bilkul same alias → sirf 1 Lambda run (AppSync shayad same calls jodta hai). Mutation mein error ka matlab "kuch save nahi hua" nahi (5 tak save ho sakte hain)
+    - [ ] WAF rate limit (bahut saari requests)
     - Seekh: AppSync Console ka User Pools login fail (shayad isliye ki client par sirf SRP hai) → test terminal se, token app ke session storage se
     - [ ] Audit likhna fail ho to alag alarm (`AuditUnavailableError`)
   - [ ] 6 S3 Object Lock tijori (Firehose ya export), CloudTrail data events (S3 object access)

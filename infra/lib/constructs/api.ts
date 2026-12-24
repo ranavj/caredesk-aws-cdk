@@ -41,6 +41,9 @@ export class CareDeskApi extends Construct {
         },
       },
       queryDepthLimit: 5, // reject deeply nested queries (cheap DoS protection)
+      // Stops one request from running a field many times through aliases, which a
+      // per-request rate limit would not see. The web app asks for one field per request.
+      resolverCountLimit: 5,
       // No `logConfig` here on purpose: the L2 then adds a helper Lambda with logs:* on "*"
       // and an AWS managed policy that can write to every log group. We wire logging below.
     });
