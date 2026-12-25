@@ -6,7 +6,9 @@ import { log } from './shared/log';
 import { audit } from './shared/audit';
 import { errorResponse } from './shared/http';
 
-const s3 = new S3Client({});
+// By default the SDK puts the checksum of an empty body into the link, because the file
+// is not known yet when we sign. WHEN_REQUIRED leaves that wrong checksum out.
+const s3 = new S3Client({ requestChecksumCalculation: 'WHEN_REQUIRED' });
 const BUCKET = process.env.BUCKET_NAME!;
 const EXPIRES_IN_SECONDS = 300; // 5 minutes
 
@@ -69,7 +71,11 @@ export const handler = async (event: Event) => {
         const uploadUrl = await getSignedUrl(
             s3,
             new PutObjectCommand({ Bucket: BUCKET, Key: key, ContentType: fileType.mime }),
-            { expiresIn: EXPIRES_IN_SECONDS },
+            {
+                expiresIn: EXPIRES_IN_SECONDS,
+                // Without this only `host` is signed, and any Content-Type would be accepted
+                signableHeaders: new Set(['content-type']),
+            },
         );
         const expiresAt = new Date(Date.now() + EXPIRES_IN_SECONDS * 1000).toISOString();
 
