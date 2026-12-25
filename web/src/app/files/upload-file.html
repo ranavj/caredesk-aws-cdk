@@ -1,0 +1,14 @@
+<input #picker type="file" hidden [accept]="accept" (change)="upload(picker)" />
+<button
+  type="button"
+  [attr.aria-label]="'Upload a file for ' + patientName()"
+  [attr.aria-disabled]="busy()"
+  (click)="busy() || picker.click()"
+>
+  {{ busy() ? 'Uploading…' : 'Upload' }}
+</button>
+<!-- Always in the DOM, so screen readers announce the text when it changes -->
+<span class="status" role="status">{{ busy() ? 'Uploading file' : done() ? 'Uploaded' : '' }}</span>
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}

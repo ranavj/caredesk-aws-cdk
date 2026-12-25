@@ -20,13 +20,18 @@
     <table>
       <caption class="visually-hidden">Patients and their wards</caption>
       <thead>
-        <tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Ward</th></tr>
+        <tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Ward</th><th scope="col">Files</th></tr>
       </thead>
       <tbody>
         @for (p of patients.value(); track p.id) {
-          <tr><td>{{ p.id }}</td><td>{{ p.name }}</td><td>{{ p.ward }}</td></tr>
+          <tr>
+            <td>{{ p.id }}</td>
+            <td>{{ p.name }}</td>
+            <td>{{ p.ward }}</td>
+            <td><app-upload-file [patientId]="p.id" [patientName]="p.name" /></td>
+          </tr>
         } @empty {
-          <tr><td colspan="3">No patients yet.</td></tr>
+          <tr><td colspan="4">No patients yet.</td></tr>
         }
       </tbody>
     </table>

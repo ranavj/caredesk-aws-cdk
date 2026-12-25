@@ -1,0 +1,5 @@
+button { padding: 0.4rem 0.8rem; }
+button:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+button[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
+.status { margin-left: 0.5rem; color: #1b5e20; }
+.error { margin: 0.25rem 0 0; color: #b00020; }

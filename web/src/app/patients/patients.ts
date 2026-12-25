@@ -2,11 +2,12 @@ import { Component, DestroyRef, computed, inject, resource, signal } from '@angu
 import { ApiError } from '../api/api.service';
 import { PatientsService, Patient } from './patients.service';
 import { AddPatient } from './add-patient';
+import { UploadFile } from '../files/upload-file';
 import { AuthService } from '../auth/auth.service';
 
 @Component({
   selector: 'app-patients',
-  imports: [AddPatient],
+  imports: [AddPatient, UploadFile],
   templateUrl: './patients.html',
   styleUrl: './patients.scss',
 })
