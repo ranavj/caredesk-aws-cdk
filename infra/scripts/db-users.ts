@@ -28,6 +28,8 @@ const USERS: DbUser[] = [
       'GRANT SELECT, INSERT, UPDATE ON caredesk.patients TO :user',
       'GRANT SELECT, INSERT, UPDATE ON caredesk.appointments TO :user',
       'GRANT SELECT ON caredesk.doctors TO :user',
+      'GRANT SELECT ON caredesk.staff_wards TO :user', // ward check before an upload
+      'GRANT SELECT, INSERT, UPDATE ON caredesk.patient_files TO :user',
     ],
   },
 ];

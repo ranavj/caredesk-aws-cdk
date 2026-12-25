@@ -13,6 +13,7 @@ const staffIdentity = { sub: '11111111-1111-1111-1111-111111111111', groups: ['s
 const adminIdentity = { sub: '22222222-2222-2222-2222-222222222222', groups: ['admin'] };
 const uploadInput = { input: { patientId: '1', contentType: 'PDF' } };
 const uploadUrl = { uploadUrl: 'https://example.com/signed', key: 'patients/1/abc.pdf', expiresAt: '2026-12-14T10:05:00.000Z' };
+const patientFile = { id: 1, contentType: 'PDF', uploadedByMe: true, uploadedAt: '2026-12-25T06:29:01Z' };
 const apptRow = { id: 1, patient: 'Test A', doctor: 'Dr B', start_time: '2026-11-28 10:00:00', status: 'booked' };
 
 export const cases: ResolverCase[] = [
@@ -88,6 +89,20 @@ export const cases: ResolverCase[] = [
     expect: { result: uploadUrl } },
   { resolver: 'get-upload-url.ts', fn: 'response', name: '403 other ward',
     context: { arguments: uploadInput, identity: staffIdentity, result: { statusCode: 403, body: 'not allowed for this patient' } },
+    expect: { error: 'not allowed for this patient' } },
+
+  // ---------- listPatientFiles ----------
+  { resolver: 'list-patient-files.ts', fn: 'request', name: 'staff: patient id plus identity',
+    context: { arguments: { patientId: '1' }, identity: staffIdentity },
+    expect: { result: { operation: 'Invoke', payload: { patientId: '1', callerSub: staffIdentity.sub, isAdmin: false } } } },
+  { resolver: 'list-patient-files.ts', fn: 'request', name: 'admin: isAdmin true',
+    context: { arguments: { patientId: '1' }, identity: adminIdentity },
+    expect: { result: { operation: 'Invoke', payload: { patientId: '1', callerSub: adminIdentity.sub, isAdmin: true } } } },
+  { resolver: 'list-patient-files.ts', fn: 'response', name: '200 returns files',
+    context: { arguments: { patientId: '1' }, identity: staffIdentity, result: { statusCode: 200, body: [patientFile] } },
+    expect: { result: [patientFile] } },
+  { resolver: 'list-patient-files.ts', fn: 'response', name: '403 other ward',
+    context: { arguments: { patientId: '2' }, identity: staffIdentity, result: { statusCode: 403, body: 'not allowed for this patient' } },
     expect: { error: 'not allowed for this patient' } },
 
   // ---------- onPatientAdded (subscription) ----------

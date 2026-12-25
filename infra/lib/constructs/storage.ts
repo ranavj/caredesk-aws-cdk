@@ -38,6 +38,13 @@ export class Storage extends Construct {
       }],
     });
 
+    // Send object events to EventBridge, so the Stateless stack can react to uploads.
+    // Set on the L1: the L2 option (eventBridgeEnabled) adds a helper Lambda just to flip this switch.
+    const cfnBucket = this.bucket.node.defaultChild as s3.CfnBucket;
+    cfnBucket.notificationConfiguration = {
+      eventBridgeConfiguration: { eventBridgeEnabled: true },
+    };
+
     // AWS generates the value; it never appears in code
     this.demoSecret = new secretsmanager.Secret(this, 'DemoSecret', {
       description: 'CareDesk practice secret (demo API key)',

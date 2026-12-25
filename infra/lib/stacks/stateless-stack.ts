@@ -1,6 +1,7 @@
 import * as cdk from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as rds from 'aws-cdk-lib/aws-rds';
@@ -136,9 +137,9 @@ export class StatelessStack extends cdk.Stack {
 
     // ---------- Patient file uploads (presigned URL) ----------
 
-    // Reader DB user: the Lambda only runs SELECTs (patient ward + staff_wards)
+    // Writer DB user: checks the ward, then saves a PENDING row in patient_files
     const getUploadUrlFn = new DataApiFunction(this, 'GetUploadUrlFn', {
-      entry: 'get-upload-url.ts', logKey: key, cluster, dbSecret: readerSecret,
+      entry: 'get-upload-url.ts', logKey: key, cluster, dbSecret: writerSecret,
     });
     getUploadUrlFn.addEnvironment('BUCKET_NAME', bucket.bucketName);
     getUploadUrlFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
@@ -158,6 +159,29 @@ export class StatelessStack extends cdk.Stack {
         StringEquals: { 'kms:ViaService': `s3.${this.region}.amazonaws.com` },
       },
     }));
+
+    // Marks the row READY when the file arrives. It only gets the event, so it needs no S3 or KMS access.
+    const markFileReadyFn = new DataApiFunction(this, 'MarkFileReadyFn', {
+      entry: 'mark-file-ready.ts', logKey: key, cluster, dbSecret: writerSecret,
+    });
+    // S3 sends its events to the account's default bus; only files under patients/ match
+    new events.Rule(this, 'PatientFileUploadedRule', {
+      eventPattern: {
+        source: ['aws.s3'],
+        detailType: ['Object Created'],
+        detail: {
+          bucket: { name: [bucket.bucketName] },
+          object: { key: events.Match.prefix('patients/') },
+        },
+      },
+      targets: [new targets.LambdaFunction(markFileReadyFn)],
+    });
+
+    const listPatientFilesFn = new DataApiFunction(this, 'ListPatientFilesFn', {
+      entry: 'list-patient-files.ts', logKey: key, cluster, dbSecret: readerSecret,
+    });
+    listPatientFilesFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
+    auditBus.grantPutEventsTo(listPatientFilesFn); // events:PutEvents on the audit bus only
 
     // ---------- AI assistant (Bedrock) ----------
 
@@ -223,6 +247,7 @@ export class StatelessStack extends cdk.Stack {
       listAppointmentsFn,
       addPatientFn,
       getUploadUrlFn,
+      listPatientFilesFn,
       getMyWardsFn,
     });
 
@@ -239,6 +264,8 @@ export class StatelessStack extends cdk.Stack {
       ListAppointmentsFunctionName: listAppointmentsFn,
       AskAssistantFunctionName: askAssistantFn,
       GetUploadUrlFunctionName: getUploadUrlFn,
+      MarkFileReadyFunctionName: markFileReadyFn,
+      ListPatientFilesFunctionName: listPatientFilesFn,
       GetMyWardsFunctionName: getMyWardsFn,
     };
     for (const [name, fn] of Object.entries(outputs)) {

@@ -3,7 +3,7 @@ import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge
 const client = new EventBridgeClient({});
 const BUS_NAME = process.env.AUDIT_BUS_NAME!;
 
-export type AuditAction = 'GET_UPLOAD_URL' | 'LIST_PATIENTS' | 'ADD_PATIENT' | 'LIST_APPOINTMENTS' | 'ASK_ASSISTANT';
+export type AuditAction = 'GET_UPLOAD_URL' | 'LIST_PATIENTS' | 'ADD_PATIENT' | 'LIST_APPOINTMENTS' | 'ASK_ASSISTANT' | 'LIST_PATIENT_FILES';
 
 /** One audit record. IDs only: never names, file contents or URLs. */
 export interface AuditEvent {

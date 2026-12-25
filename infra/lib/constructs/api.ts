@@ -18,6 +18,7 @@ export interface CareDeskApiProps {
   readonly listAppointmentsFn: lambda.IFunction;
   readonly addPatientFn: lambda.IFunction;
   readonly getUploadUrlFn: lambda.IFunction;
+  readonly listPatientFilesFn: lambda.IFunction;
   readonly getMyWardsFn: lambda.IFunction;
 }
 
@@ -119,6 +120,15 @@ export class CareDeskApi extends Construct {
       fieldName: 'getUploadUrl',
       runtime: appsync.FunctionRuntime.JS_1_0_0,
       code: bundleResolver('get-upload-url.ts'),
+    });
+
+    // AppSync gets lambda:InvokeFunction on ListPatientFilesFn only
+    const patientFilesDs = this.api.addLambdaDataSource('PatientFilesDs', props.listPatientFilesFn);
+    patientFilesDs.createResolver('ListPatientFilesResolver', {
+      typeName: 'Query',
+      fieldName: 'listPatientFiles',
+      runtime: appsync.FunctionRuntime.JS_1_0_0,
+      code: bundleResolver('list-patient-files.ts'),
     });
 
     // Runs once per subscribe: looks up the caller's wards and sets the live-update filter.

@@ -1,0 +1,29 @@
+<button
+  type="button"
+  [attr.aria-label]="(open() ? 'Hide' : 'Show') + ' files for ' + patientName()"
+  [attr.aria-expanded]="open()"
+  (click)="open.set(!open())"
+>
+  {{ open() ? 'Hide files' : 'Show files' }}
+</button>
+@if (open()) {
+  <button type="button" [attr.aria-label]="'Refresh files for ' + patientName()" (click)="files.reload()">Refresh</button>
+  @if (files.isLoading()) {
+    <p role="status">Loading files…</p>
+  } @else if (errorMessage()) {
+    <p class="error" role="alert">{{ errorMessage() }}</p>
+  } @else {
+    <ul [attr.aria-label]="'Files for ' + patientName()">
+      @for (f of files.value(); track f.id) {
+        <li>
+          {{ f.contentType }},
+          <time [attr.datetime]="f.uploadedAt">{{ f.uploadedAt | date: 'd MMM y, HH:mm' }}</time>,
+          uploaded by {{ f.uploadedByMe ? 'you' : 'another user' }}
+        </li>
+      } @empty {
+        <li>No files yet.</li>
+      }
+    </ul>
+    <p class="hint">A new upload can take a few seconds to appear.</p>
+  }
+}

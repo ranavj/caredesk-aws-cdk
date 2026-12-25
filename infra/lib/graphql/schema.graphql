@@ -27,6 +27,14 @@ type Appointment {
   status: AppointmentStatus!
 }
 
+# Metadata only: no S3 key, no original file name
+type PatientFile {
+  id: ID!
+  contentType: UploadContentType!
+  uploadedByMe: Boolean!
+  uploadedAt: AWSDateTime!
+}
+
 type Query {
   askAssistant(question: String!): AssistantAnswer!
     @aws_auth(cognito_groups: ["staff"])
@@ -35,6 +43,10 @@ type Query {
     @aws_auth(cognito_groups: ["staff", "admin"])
 
   listAppointments(date: AWSDate!): [Appointment!]!
+    @aws_auth(cognito_groups: ["staff", "admin"])
+
+  # Ward check (staff only for patients in their own ward) happens in the Lambda.
+  listPatientFiles(patientId: ID!): [PatientFile!]!
     @aws_auth(cognito_groups: ["staff", "admin"])
 }
 

@@ -3,11 +3,12 @@ import { ApiError } from '../api/api.service';
 import { PatientsService, Patient } from './patients.service';
 import { AddPatient } from './add-patient';
 import { UploadFile } from '../files/upload-file';
+import { PatientFiles } from '../files/patient-files';
 import { AuthService } from '../auth/auth.service';
 
 @Component({
   selector: 'app-patients',
-  imports: [AddPatient, UploadFile],
+  imports: [AddPatient, UploadFile, PatientFiles],
   templateUrl: './patients.html',
   styleUrl: './patients.scss',
 })

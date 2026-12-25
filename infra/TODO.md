@@ -293,11 +293,15 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
   - Live: staff1→Rahul URL + PUT 200 (`aws:kms`, bucket key); staff1→Priya/999 `Forbidden`; admin1→Priya URL, 999 `NotFound`
   - Faisle: staff ko "not found" aur "doosra ward" par ek hi 403 (enumeration); URL kabhi print/log nahi; caller ki pehchaan resolver `ctx.identity` se, input se nahi; ward DB mein (Cognito attribute nahi: ward badalta hai, access token mein custom attribute nahi aata)
   - Seekh: galat window se token copy → "admin" test staff ka nikla; JWT ke groups check karke pakda. Ek URL = ek key: dobara PUT = overwrite
-  - [ ] Angular upload UI: `web/src/app/files/` (`FilesService`, `UploadFile`), Patients page par har row mein button; PDF/JPEG/PNG, 10 MB (sirf UX); file ka naam kabhi nahi bhejte (PHI ho sakta hai). Component tests 5/5; live test `localhost:4200` se OK (2026-12-25: PUT 200, `SignedHeaders=content-type;host`); web deploy baaki
+  - [x] Angular upload UI: `web/src/app/files/` (`FilesService`, `UploadFile`), Patients page par har row mein button; PDF/JPEG/PNG, 10 MB (sirf UX); file ka naam kabhi nahi bhejte (PHI ho sakta hai). Component tests 5/5; live test `localhost:4200` se OK (2026-12-25: PUT 200, `SignedHeaders=content-type;host`); web deploy ho gaya
     - Bug mila (2026-12-24, DevTools mein link dekh kar): `getSignedUrl` default mein sirf `host` sign karta hai → `Content-Type` ki rok thi hi nahi; aur khaali body ka checksum link mein tha. Fix: `signableHeaders: content-type` + `requestChecksumCalculation: 'WHEN_REQUIRED'`
     - Seekh: S3 CORS sirf `localhost:4200` + CloudFront ko; `ng serve` doosre port par chala to upload preflight 403
     - [ ] Ward `w1` / `W1` (patient 11): MySQL dono ko same maanta hai, AppSync filter nahi → `addPatient` mein ward uppercase karna
-  - [ ] Baaki: file list + download URL (`kms:Decrypt`), versioning + lifecycle, upload ke baad size/type check (S3 event)
+  - [x] File list (2026-12-25; live test `localhost:4200` se OK: patient 10, upload 14:30:01 UTC → `READY` 14:30:04; web deploy baaki): `patient_files` table (`PENDING` → `READY`), `getUploadUrl` row banata hai (ab writer user), S3 → EventBridge default bus → `MarkFileReadyFn`, `listPatientFiles` (ward check `shared/patient-access.ts`, audit `LIST_PATIENT_FILES`), web `files/patient-files.ts`. Tests: `test/patient-files.test.ts`
+    - Deploy ka kram: `db:migrate` → `db:users` → Stateful → Stateless → web
+    - Faisle: S3 key aur doosre user ki sub browser ko nahi (sirf `uploadedByMe`); list khulne par hi load, warna audit mein jhoothe "dekha" record
+    - [ ] Purani `PENDING` rows ki safai; `MarkFileReadyFn` ka DLQ; file aane ka audit record; link se dobara PUT (overwrite) rokna: `If-None-Match`
+  - [ ] Baaki: download URL (`kms:Decrypt`), versioning + lifecycle, upload ke baad size/type check (S3 event)
   - [ ] `web/src/app/app.spec.ts` ke 2 purane tests fail (`SwUpdate` provider nahi, "Hello, web" title) → CI se pehle theek karna
 - [~] Audit log: kisne kya dekha/badla (HIPAA-style), EventBridge + CloudWatch
   - [x] 1 `lib/lambda/shared/audit.ts` (2026-12-17): `audit()` → EventBridge `PutEvents` (source `caredesk.app`, detail-type `AuditEvent`); shape `actorSub`, `actorRole`, `action`, `target` (`patient:1`, sirf IDs, PHI/naam/URL nahi), `result` ALLOWED/DENIED, `reason` (andar ki asli wajah); **fail closed**: `AuditUnavailableError` → `http.ts` 503. Seekh: PutEvents 200 de kar bhi entry fail ho sakti hai → `FailedEntryCount` check

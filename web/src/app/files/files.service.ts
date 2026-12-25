@@ -3,6 +3,19 @@ import { ApiError, ApiService } from '../api/api.service';
 
 type ContentType = 'PDF' | 'JPEG' | 'PNG';
 
+export interface PatientFile {
+  id: string;
+  contentType: ContentType;
+  uploadedByMe: boolean;
+  uploadedAt: string; // ISO date-time in UTC
+}
+
+const LIST_PATIENT_FILES = /* GraphQL */ `
+  query ListPatientFiles($patientId: ID!) {
+    listPatientFiles(patientId: $patientId) { id contentType uploadedByMe uploadedAt }
+  }
+`;
+
 // Browser MIME type -> GraphQL enum. S3 only accepts the exact type the link was signed for.
 const CONTENT_TYPES: Record<string, ContentType> = {
   'application/pdf': 'PDF',
@@ -32,6 +45,12 @@ export function checkFile(file: File): string {
 @Service()
 export class FilesService {
   private readonly api = inject(ApiService);
+
+  /** Files that have arrived in S3, newest first. */
+  async list(patientId: string): Promise<PatientFile[]> {
+    const data = await this.api.query<{ listPatientFiles: PatientFile[] }>(LIST_PATIENT_FILES, { patientId });
+    return data.listPatientFiles;
+  }
 
   /** Asks the API for a short-lived link (ward check + audit), then sends the file straight to S3. */
   async upload(patientId: string, file: File): Promise<void> {
