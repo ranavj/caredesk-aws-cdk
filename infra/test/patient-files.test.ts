@@ -11,8 +11,10 @@ jest.mock('@aws-sdk/client-eventbridge', () => ({
   EventBridgeClient: class { send = (c: { input: unknown }) => mockAudit(c.input); },
   PutEventsCommand: class { constructor(readonly input: unknown) {} },
 }));
-jest.mock('@aws-sdk/s3-request-presigner', () => ({ getSignedUrl: async () => 'https://example.com/signed' }));
+const mockSign = jest.fn();
+jest.mock('@aws-sdk/s3-request-presigner', () => ({ getSignedUrl: (...args: unknown[]) => mockSign(...args) }));
 
+import { handler as getDownloadUrl } from '../lib/lambda/get-download-url';
 import { handler as getUploadUrl } from '../lib/lambda/get-upload-url';
 import { handler as listPatientFiles } from '../lib/lambda/list-patient-files';
 import { handler as markFileReady } from '../lib/lambda/mark-file-ready';
@@ -21,6 +23,7 @@ const STAFF = '11111111-1111-1111-1111-111111111111';
 const OTHER = '33333333-3333-3333-3333-333333333333';
 let calls: string[];
 let patientWard: string | undefined;
+let storedFile: { patient_id: number; s3_key: string } | undefined;
 
 const fileRows = [
   { id: 2, content_type: 'PDF', uploaded_by: STAFF, uploaded_at: '2026-12-25 06:29:01' },
@@ -32,6 +35,8 @@ const auditDetails = () => mockAudit.mock.calls.map(([i]) => JSON.parse(i.Entrie
 beforeEach(() => {
   calls = [];
   patientWard = 'W1';
+  storedFile = { patient_id: 1, s3_key: 'patients/1/abc.pdf' };
+  mockSign.mockReset().mockResolvedValue('https://example.com/signed');
   jest.spyOn(console, 'log').mockImplementation(() => {});
   mockAudit.mockReset().mockImplementation(async () => { calls.push('AUDIT'); return { FailedEntryCount: 0 }; });
   mockSql.mockReset().mockImplementation(async ({ sql, parameters }: ExecuteStatementCommandInput) => {
@@ -40,6 +45,7 @@ beforeEach(() => {
     if (sql!.includes('FROM staff_wards')) {
       return json(parameters!.find((p) => p.name === 'ward')!.value!.stringValue === 'W1' ? [{ ward: 'W1' }] : []);
     }
+    if (sql!.startsWith('SELECT patient_id, s3_key')) return json(storedFile ? [storedFile] : []);
     if (sql!.includes('FROM patient_files')) return json(fileRows);
     return { numberOfRecordsUpdated: 1 };
   });
@@ -90,6 +96,51 @@ describe('getUploadUrl', () => {
     const res = await getUploadUrl({ patientId: '2', contentType: 'PDF', callerSub: STAFF, isAdmin: false });
     expect(res.statusCode).toBe(403);
     expect(calls).not.toContain('INSERT');
+  });
+});
+
+describe('getDownloadUrl', () => {
+  const ask = (isAdmin = false) => getDownloadUrl({ fileId: '7', callerSub: STAFF, isAdmin });
+
+  it('signs a one-minute download link for the key stored in the database', async () => {
+    expect(await ask()).toEqual({ statusCode: 200, body: { url: 'https://example.com/signed' } });
+    const [, command, options] = mockSign.mock.calls[0];
+    expect(command.input).toMatchObject({
+      Key: 'patients/1/abc.pdf',
+      ResponseContentDisposition: 'attachment; filename="patient-1-file-7.pdf"',
+    });
+    expect(options).toEqual({ expiresIn: 60 });
+    expect(auditDetails()).toEqual([expect.objectContaining({ action: 'GET_DOWNLOAD_URL', target: 'file:7', result: 'ALLOWED' })]);
+  });
+
+  it('gives staff the same answer for another ward and for an unknown file, and signs nothing', async () => {
+    patientWard = 'W2';
+    const otherWard = await ask();
+    storedFile = undefined;
+    const unknown = await ask();
+    expect(otherWard).toEqual({ statusCode: 403, body: 'not allowed for this file' });
+    expect(unknown).toEqual(otherWard);
+    expect(auditDetails().map((d) => [d.target, d.result, d.reason])).toEqual([
+      ['file:7', 'DENIED', 'OTHER_WARD'], ['file:7', 'DENIED', 'NOT_FOUND'],
+    ]);
+    expect(mockSign).not.toHaveBeenCalled();
+  });
+
+  it('only finds files that have arrived', async () => {
+    await ask();
+    expect(mockSql.mock.calls[0][0].sql).toContain("status = 'READY'");
+  });
+
+  it('tells an admin that the file does not exist', async () => {
+    storedFile = undefined;
+    expect((await ask(true)).statusCode).toBe(404);
+  });
+
+  it('keeps the link back when the audit write fails', async () => {
+    mockAudit.mockResolvedValue({ FailedEntryCount: 1 });
+    const res = await ask();
+    expect(res.statusCode).toBe(503);
+    expect(JSON.stringify(res)).not.toContain('https://');
   });
 });
 

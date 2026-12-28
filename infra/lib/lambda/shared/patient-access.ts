@@ -12,12 +12,17 @@ export interface Caller {
  * Checks that the caller may work with this patient: admin always, staff only in their own wards.
  * Returns the response to send back when access is refused (already audited), or undefined if allowed.
  */
-export async function denyPatientAccess(patientId: number, caller: Caller, action: AuditAction) {
+export async function denyPatientAccess(
+  patientId: number,
+  caller: Caller,
+  action: AuditAction,
+  target = `patient:${patientId}`, // what the audit record points at
+) {
   const denied = (reason: 'NOT_FOUND' | 'OTHER_WARD') => audit({
     actorSub: caller.callerSub,
     actorRole: caller.isAdmin ? 'admin' : 'staff',
     action,
-    target: `patient:${patientId}`,
+    target,
     result: 'DENIED',
     reason,
   });

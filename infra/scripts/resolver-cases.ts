@@ -105,6 +105,20 @@ export const cases: ResolverCase[] = [
     context: { arguments: { patientId: '2' }, identity: staffIdentity, result: { statusCode: 403, body: 'not allowed for this patient' } },
     expect: { error: 'not allowed for this patient' } },
 
+  // ---------- getDownloadUrl ----------
+  { resolver: 'get-download-url.ts', fn: 'request', name: 'staff: file id plus identity',
+    context: { arguments: { fileId: '1' }, identity: staffIdentity },
+    expect: { result: { operation: 'Invoke', payload: { fileId: '1', callerSub: staffIdentity.sub, isAdmin: false } } } },
+  { resolver: 'get-download-url.ts', fn: 'request', name: 'admin: isAdmin true',
+    context: { arguments: { fileId: '1' }, identity: adminIdentity },
+    expect: { result: { operation: 'Invoke', payload: { fileId: '1', callerSub: adminIdentity.sub, isAdmin: true } } } },
+  { resolver: 'get-download-url.ts', fn: 'response', name: '200 returns the url',
+    context: { arguments: { fileId: '1' }, identity: staffIdentity, result: { statusCode: 200, body: { url: 'https://example.com/signed' } } },
+    expect: { result: { url: 'https://example.com/signed' } } },
+  { resolver: 'get-download-url.ts', fn: 'response', name: '403 other ward',
+    context: { arguments: { fileId: '2' }, identity: staffIdentity, result: { statusCode: 403, body: 'not allowed for this file' } },
+    expect: { error: 'not allowed for this file' } },
+
   // ---------- onPatientAdded (subscription) ----------
   { resolver: 'on-patient-added.ts', fn: 'request', name: 'staff: looks up own wards',
     context: { arguments: {}, identity: staffIdentity },

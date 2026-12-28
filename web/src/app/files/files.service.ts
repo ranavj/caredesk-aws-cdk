@@ -23,6 +23,13 @@ const CONTENT_TYPES: Record<string, ContentType> = {
   'image/png': 'PNG',
 };
 
+// A mutation, because it issues access to a file
+const GET_DOWNLOAD_URL = /* GraphQL */ `
+  mutation GetDownloadUrl($fileId: ID!) {
+    getDownloadUrl(fileId: $fileId) { url }
+  }
+`;
+
 /** Value for <input type="file" accept>. */
 export const ACCEPTED_TYPES = Object.keys(CONTENT_TYPES).join(',');
 const MAX_SIZE_MB = 10;
@@ -50,6 +57,17 @@ export class FilesService {
   async list(patientId: string): Promise<PatientFile[]> {
     const data = await this.api.query<{ listPatientFiles: PatientFile[] }>(LIST_PATIENT_FILES, { patientId });
     return data.listPatientFiles;
+  }
+
+  /** Asks for a one-minute link (ward check + audit), then lets the browser save the file. */
+  async download(fileId: string): Promise<void> {
+    const { getDownloadUrl } = await this.api.query<{ getDownloadUrl: { url: string } }>(GET_DOWNLOAD_URL, { fileId });
+    // S3 answers with "Content-Disposition: attachment", so the browser saves the file and stays on this page.
+    // Never log or keep the link; anyone who has it can read the file until it expires.
+    const link = document.createElement('a');
+    link.href = getDownloadUrl.url;
+    link.rel = 'noreferrer';
+    link.click();
   }
 
   /** Asks the API for a short-lived link (ward check + audit), then sends the file straight to S3. */

@@ -19,11 +19,22 @@
           {{ f.contentType }},
           <time [attr.datetime]="f.uploadedAt">{{ f.uploadedAt | date: 'd MMM y, HH:mm' }}</time>,
           uploaded by {{ f.uploadedByMe ? 'you' : 'another user' }}
+          <button
+            type="button"
+            [attr.aria-label]="'Download ' + f.contentType + ' from ' + (f.uploadedAt | date: 'd MMM y, HH:mm')"
+            [attr.aria-disabled]="!!downloading()"
+            (click)="download(f)"
+          >
+            {{ downloading() === f.id ? 'Preparing…' : 'Download' }}
+          </button>
         </li>
       } @empty {
         <li>No files yet.</li>
       }
     </ul>
+    @if (downloadError()) {
+      <p class="error" role="alert">{{ downloadError() }}</p>
+    }
     <p class="hint">A new upload can take a few seconds to appear.</p>
   }
 }

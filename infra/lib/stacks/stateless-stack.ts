@@ -135,7 +135,7 @@ export class StatelessStack extends cdk.Stack {
     listAppointmentsFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
     auditBus.grantPutEventsTo(listAppointmentsFn); // events:PutEvents on the audit bus only
 
-    // ---------- Patient file uploads (presigned URL) ----------
+    // ---------- Patient files (presigned URLs) ----------
 
     // Writer DB user: checks the ward, then saves a PENDING row in patient_files
     const getUploadUrlFn = new DataApiFunction(this, 'GetUploadUrlFn', {
@@ -182,6 +182,28 @@ export class StatelessStack extends cdk.Stack {
     });
     listPatientFilesFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
     auditBus.grantPutEventsTo(listPatientFilesFn); // events:PutEvents on the audit bus only
+
+    // Reader DB user: only looks up the file, the patient's ward and staff_wards
+    const getDownloadUrlFn = new DataApiFunction(this, 'GetDownloadUrlFn', {
+      entry: 'get-download-url.ts', logKey: key, cluster, dbSecret: readerSecret,
+    });
+    getDownloadUrlFn.addEnvironment('BUCKET_NAME', bucket.bucketName);
+    getDownloadUrlFn.addEnvironment('AUDIT_BUS_NAME', auditBus.eventBusName);
+    auditBus.grantPutEventsTo(getDownloadUrlFn); // events:PutEvents on the audit bus only
+
+    // The presigned URL carries this role's permission, so allow GET under patients/ only
+    getDownloadUrlFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['s3:GetObject'],
+      resources: [bucket.arnForObjects('patients/*')],
+    }));
+    // S3 decrypts the file on behalf of the signer; only through S3, never directly
+    getDownloadUrlFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['kms:Decrypt'],
+      resources: [key.keyArn],
+      conditions: {
+        StringEquals: { 'kms:ViaService': `s3.${this.region}.amazonaws.com` },
+      },
+    }));
 
     // ---------- AI assistant (Bedrock) ----------
 
@@ -248,6 +270,7 @@ export class StatelessStack extends cdk.Stack {
       addPatientFn,
       getUploadUrlFn,
       listPatientFilesFn,
+      getDownloadUrlFn,
       getMyWardsFn,
     });
 
@@ -266,6 +289,7 @@ export class StatelessStack extends cdk.Stack {
       GetUploadUrlFunctionName: getUploadUrlFn,
       MarkFileReadyFunctionName: markFileReadyFn,
       ListPatientFilesFunctionName: listPatientFilesFn,
+      GetDownloadUrlFunctionName: getDownloadUrlFn,
       GetMyWardsFunctionName: getMyWardsFn,
     };
     for (const [name, fn] of Object.entries(outputs)) {
