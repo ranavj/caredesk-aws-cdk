@@ -47,6 +47,7 @@ new GitHubStack(app, `${prefix}-GitHub`, {
   description: 'CareDesk: lets GitHub Actions sign in to AWS without access keys (OIDC)',
   // From https://api.github.com/repos/ranavj/caredesk-aws-cdk (owner.id and id); both are public
   repository: 'ranavj@8434649/caredesk-aws-cdk@1480739389',
+  stackPrefix: `${prefix}-`,
 });
 
 // Temporary, paid lab: only synthesized when run with `-c docdb=true`

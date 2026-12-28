@@ -3,7 +3,9 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { GitHubStack } from '../lib/stacks/github-stack';
 
 const template = Template.fromStack(
-  new GitHubStack(new cdk.App(), 'Test', { repository: 'owner@1/repo@2' }),
+  new GitHubStack(new cdk.App(), 'Test', {
+    repository: 'owner@1/repo@2', stackPrefix: 'CareDesk-',
+  }),
 );
 const roles = Object.values(template.findResources('AWS::IAM::Role'));
 
@@ -21,8 +23,16 @@ it('trusts only pull requests of our own repository, by exact match', () => {
   });
 });
 
-it('gives pull requests no permissions', () => {
-  template.resourceCountIs('AWS::IAM::Policy', 0);
+it('lets pull requests read our stack templates and nothing else', () => {
+  const policies = Object.values(template.findResources('AWS::IAM::Policy'));
+  expect(policies).toHaveLength(1);
+  const statements = policies[0].Properties.PolicyDocument.Statement;
+  expect(statements).toHaveLength(1);
+  expect(statements[0].Effect).toBe('Allow');
+  // Pull request code runs before review: a new action here needs a very good reason
+  expect(statements[0].Action).toEqual(['cloudformation:DescribeStacks', 'cloudformation:GetTemplate']);
+  expect(JSON.stringify(statements[0].Resource)).toContain(':stack/CareDesk-*/*');
+
   template.resourceCountIs('AWS::IAM::ManagedPolicy', 0);
   expect(roles[0].Properties.ManagedPolicyArns).toBeUndefined();
   expect(roles[0].Properties.Policies).toBeUndefined();
