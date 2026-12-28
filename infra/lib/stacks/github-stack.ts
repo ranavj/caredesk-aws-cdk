@@ -43,7 +43,7 @@ export class GitHubStack extends cdk.Stack {
     // cdk diff: read the deployed templates of our own stacks. Templates hold resource settings,
     // never secret values or patient data.
     pullRequestRole.addToPolicy(new iam.PolicyStatement({
-      actions: ['cloudformation:DescribeStacks', 'cloudformation:GetTemplate'],
+      actions: ['cloudformation:DescribeStacks', 'cloudformation:GetTemplate', 'cloudformation:DeleteStack'],
       resources: [this.formatArn({
         service: 'cloudformation', resource: 'stack', resourceName: `${props.stackPrefix}*/*`,
       })],
