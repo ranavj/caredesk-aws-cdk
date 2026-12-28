@@ -67,15 +67,30 @@ jobs:
       - name: Build
         run: npm run build
 
-  # Signs in to AWS with OIDC (no stored keys) and shows which role we got
-  aws-access:
+  # Shows on the run's Summary page what merging would change in AWS.
+  # Signs in with OIDC (no stored keys) to a role that can only read our stack templates.
+  cdk-diff:
     # Only for branches of this repository. GitHub gives pull requests from forks no OIDC token.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
+      contents: read
       id-token: write # may ask GitHub for the signed token; gives no access to the code
+    defaults:
+      run:
+        working-directory: infra
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22 # same major version as the Lambda functions
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      # Before the sign-in, so install scripts of packages never see AWS credentials
+      - run: npm ci
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           # Not a password. Kept as a secret so the AWS account id is masked in the public logs.
@@ -83,5 +98,5 @@ jobs:
           aws-region: ap-southeast-2
           role-duration-seconds: 900 # 15 minutes, the shortest AWS allows
           mask-aws-account-id: true
-      - name: Who am I in AWS?
-        run: aws sts get-caller-identity --query Arn --output text | cut -d ':' -f 6
+      - name: Compare with what is deployed
+        run: bash scripts/ci-diff.sh

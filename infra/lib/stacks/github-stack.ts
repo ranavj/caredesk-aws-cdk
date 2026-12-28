@@ -8,6 +8,8 @@ export interface GitHubStackProps extends cdk.StackProps {
    * The numeric ids never change, so nobody can take over access by re-using a deleted name.
    */
   readonly repository: string;
+  /** Pull requests may read the templates of stacks whose name starts with this, e.g. "CareDesk-". */
+  readonly stackPrefix: string;
 }
 
 /**
@@ -24,7 +26,7 @@ export class GitHubStack extends cdk.Stack {
       clientIds: ['sts.amazonaws.com'],
     });
 
-    // For pull request checks. It has no permissions yet; each check adds only what it needs.
+    // For pull request checks. Each check adds only what it needs.
     // Pull request code is not reviewed yet, so this role must never be able to change anything.
     const pullRequestRole = new iam.Role(this, 'PullRequestRole', {
       description: 'GitHub Actions: pull request checks (read only)',
@@ -37,6 +39,15 @@ export class GitHubStack extends cdk.Stack {
         },
       }),
     });
+
+    // cdk diff: read the deployed templates of our own stacks. Templates hold resource settings,
+    // never secret values or patient data.
+    pullRequestRole.addToPolicy(new iam.PolicyStatement({
+      actions: ['cloudformation:DescribeStacks', 'cloudformation:GetTemplate'],
+      resources: [this.formatArn({
+        service: 'cloudformation', resource: 'stack', resourceName: `${props.stackPrefix}*/*`,
+      })],
+    }));
 
     new cdk.CfnOutput(this, 'PullRequestRoleArn', { value: pullRequestRole.roleArn });
   }

@@ -36,6 +36,13 @@ export class StatefulStack extends cdk.Stack {
   public readonly anthropicKeySecret: secretsmanager.ISecret;
   public readonly auditBus: events.IEventBus;
 
+  // Fixed on purpose. CDK would otherwise look the zones up in AWS and keep the answer in
+  // cdk.context.json, which is not in git, so CI would need extra permissions.
+  // Do not change or reorder: subnets, and the database in them, are tied to these zones.
+  get availabilityZones(): string[] {
+    return ['ap-southeast-2a', 'ap-southeast-2b'];
+  }
+
   constructor(scope: Construct, id: string, props: StatefulStackProps) {
     super(scope, id, props);
 
