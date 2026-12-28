@@ -1,0 +1,68 @@
+# Checks every push and pull request. Needs no AWS access and deploys nothing.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The job token can only read the code
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older, now outdated, run
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      # Actions are pinned to a commit: a tag can be moved to other code, a commit cannot
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22 # same major version as the Lambda functions
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Unit tests
+        run: npm test
+      - name: Build the CloudFormation templates
+        run: npx cdk synth --quiet
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # Both files are git-ignored: scripts/write-config.mjs makes them from the real AWS stacks.
+      # CI only checks that the app builds, so empty stand-ins are enough. This build is never deployed.
+      - name: Create stand-in config files
+        run: |
+          echo "export const amplifyConfig = {};" > src/app/amplify-config.ts
+          echo "export const buildInfo = { commit: 'ci', builtAt: 'ci' };" > src/app/build-info.ts
+      - name: Unit tests
+        run: npm test -- --watch=false
+      - name: Build
+        run: npm run build
