@@ -36,7 +36,7 @@ export class Database extends Construct {
       vpc: props.vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
       credentials: rds.Credentials.fromGeneratedSecret('caredesk_admin'),
-      defaultDatabaseName: 'caredesk',
+      defaultDatabaseName: 'caredesk2',
       storageEncrypted: true,
       enableDataApi: true,
       backup: { retention: cdk.Duration.days(1) },
