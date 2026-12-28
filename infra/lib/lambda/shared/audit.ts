@@ -34,8 +34,9 @@ export async function audit(event: AuditEvent): Promise<void> {
       }],
     }));
     failed = out.FailedEntryCount;
-  } catch {
-    throw new AuditUnavailableError();
+  } catch (err) {
+    // Keep the AWS error as the cause, so the log can say why (see errorInfo in log.ts)
+    throw new AuditUnavailableError('audit write failed', { cause: err });
   }
   // PutEvents can return HTTP 200 while an entry still failed, so check the count too
   if (failed) {

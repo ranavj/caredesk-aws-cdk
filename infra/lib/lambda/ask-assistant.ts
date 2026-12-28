@@ -6,7 +6,7 @@ import {
   type GuardrailAssessment,
 } from '@aws-sdk/client-bedrock-runtime';
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
-import { log } from './shared/log';
+import { errorInfo, log } from './shared/log';
 import { audit, AuditUnavailableError, type AuditEvent } from './shared/audit';
 
 type Provider = 'anthropic' | 'bedrock' | 'mock';
@@ -156,7 +156,7 @@ export const handler = async (event: Event) => {
       return { statusCode: 503, headers: { 'Retry-After': '30' }, body: 'safety check unavailable, please retry shortly' };
     }
     if (err instanceof AuditUnavailableError) {
-      log('ERROR', 'assistant audit failed', { error: err.name });
+      log('ERROR', 'assistant audit failed', errorInfo(err));
       return { statusCode: 503, body: 'service temporarily unavailable, please retry' };
     }
     // Status check (not instanceof): works for both the Anthropic and the Bedrock client
@@ -164,7 +164,7 @@ export const handler = async (event: Event) => {
       log('WARN', 'assistant throttled', { provider: PROVIDER });
       return { statusCode: 429, headers: { 'Retry-After': '30' }, body: 'assistant is busy, please retry shortly' };
     }
-    log('ERROR', 'assistant failed', { provider: PROVIDER, error: (err as Error).name });
+    log('ERROR', 'assistant failed', { provider: PROVIDER, ...errorInfo(err) });
     return { statusCode: 500, body: 'internal error' };
   }
 };
