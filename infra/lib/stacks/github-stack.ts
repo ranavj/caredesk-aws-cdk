@@ -1,0 +1,43 @@
+import * as cdk from 'aws-cdk-lib';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import { Construct } from 'constructs';
+
+export interface GitHubStackProps extends cdk.StackProps {
+  /**
+   * The repository as GitHub writes it in its tokens: owner@ownerId/repo@repoId.
+   * The numeric ids never change, so nobody can take over access by re-using a deleted name.
+   */
+  readonly repository: string;
+}
+
+/**
+ * Lets GitHub Actions sign in to AWS with OIDC: GitHub proves who it is with a signed token
+ * and gets temporary credentials. No access key is stored in GitHub.
+ */
+export class GitHubStack extends cdk.Stack {
+  constructor(scope: Construct, id: string, props: GitHubStackProps) {
+    super(scope, id, props);
+
+    const issuer = 'token.actions.githubusercontent.com';
+    const provider = new iam.OidcProviderNative(this, 'GitHubOidc', {
+      url: `https://${issuer}`,
+      clientIds: ['sts.amazonaws.com'],
+    });
+
+    // For pull request checks. It has no permissions yet; each check adds only what it needs.
+    // Pull request code is not reviewed yet, so this role must never be able to change anything.
+    const pullRequestRole = new iam.Role(this, 'PullRequestRole', {
+      description: 'GitHub Actions: pull request checks (read only)',
+      maxSessionDuration: cdk.Duration.hours(1), // the lowest value IAM allows
+      assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
+        // Exact match, no wildcards. Checking only the issuer would let in every GitHub repository.
+        StringEquals: {
+          [`${issuer}:aud`]: 'sts.amazonaws.com',
+          [`${issuer}:sub`]: `repo:${props.repository}:pull_request`,
+        },
+      }),
+    });
+
+    new cdk.CfnOutput(this, 'PullRequestRoleArn', { value: pullRequestRole.roleArn });
+  }
+}

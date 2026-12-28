@@ -4,6 +4,7 @@ import { StatefulStack } from '../lib/stacks/stateful-stack';
 import { StatelessStack } from '../lib/stacks/stateless-stack';
 import { DocDbStack } from '../lib/stacks/docdb-stack';
 import { WebStack } from '../lib/stacks/web-stack';
+import { GitHubStack } from '../lib/stacks/github-stack';
 
 const app = new cdk.App();
 
@@ -39,6 +40,13 @@ new WebStack(app, `${prefix}-Web`, {
   graphqlHost: stateless.graphqlHost,
   realtimeHost: stateless.realtimeHost,
   uploadHost: stateful.bucket.bucketRegionalDomainName,
+});
+
+new GitHubStack(app, `${prefix}-GitHub`, {
+  env,
+  description: 'CareDesk: lets GitHub Actions sign in to AWS without access keys (OIDC)',
+  // From https://api.github.com/repos/ranavj/caredesk-aws-cdk (owner.id and id); both are public
+  repository: 'ranavj@8434649/caredesk-aws-cdk@1480739389',
 });
 
 // Temporary, paid lab: only synthesized when run with `-c docdb=true`
