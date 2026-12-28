@@ -1,4 +1,4 @@
-# Checks every push and pull request. Needs no AWS access and deploys nothing.
+# Checks every push and pull request. Deploys nothing.
 name: CI
 
 on:
@@ -66,3 +66,22 @@ jobs:
         run: npm test -- --watch=false
       - name: Build
         run: npm run build
+
+  # Signs in to AWS with OIDC (no stored keys) and shows which role we got
+  aws-access:
+    # Only for branches of this repository. GitHub gives pull requests from forks no OIDC token.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write # may ask GitHub for the signed token; gives no access to the code
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          # Not a password. Kept as a secret so the AWS account id is masked in the public logs.
+          role-to-assume: ${{ secrets.AWS_PULL_REQUEST_ROLE_ARN }}
+          aws-region: ap-southeast-2
+          role-duration-seconds: 900 # 15 minutes, the shortest AWS allows
+          mask-aws-account-id: true
+      - name: Who am I in AWS?
+        run: aws sts get-caller-identity --query Arn --output text | cut -d ':' -f 6
