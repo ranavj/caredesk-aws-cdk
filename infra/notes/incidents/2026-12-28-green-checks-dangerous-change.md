@@ -32,8 +32,16 @@ The first version of this fix printed `BLOCKED` but still exited with 0, so the 
 stayed green. The status was set inside a pipeline, which runs in a subshell. Running the script
 against the dangerous change, and looking at the exit code, showed the mistake.
 
+## Second surprise: a stale green check
+
+After the fix was merged, I reopened the dangerous pull request on GitHub. `cdk-diff` was green again.
+The checkout log showed why: GitHub had tested the change merged into the previous `main`,
+which did not have the fix yet. The ruleset now requires branches to be up to date before merging.
+After updating the branch, `cdk-diff` failed and the merge was blocked.
+
 ## How we prevent it next time
 
+- Require up-to-date branches: a check result is only valid for the `main` it ran against.
 - Test an alarm by triggering it, and check the result, not only the message.
 - Repeat this drill after a CDK upgrade: the script depends on the text that `cdk diff` prints.
 - In production: turn on deletion protection and use `RETAIN` or `SNAPSHOT`.
