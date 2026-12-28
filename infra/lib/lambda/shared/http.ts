@@ -1,6 +1,6 @@
 import { AuditUnavailableError } from './audit';
 import { DbUnavailableError } from './db';
-import { log } from './log';
+import { errorInfo, log } from './log';
 
 /**
  * Maps an error to an HTTP-style response.
@@ -10,7 +10,7 @@ import { log } from './log';
  */
 export function errorResponse(err: unknown, msg: string) {
   if (err instanceof DbUnavailableError) {
-    log('WARN', msg, { error: err.name });
+    log('WARN', msg, errorInfo(err));
     return {
       statusCode: 503,
       headers: { 'Retry-After': '30' },
@@ -18,9 +18,9 @@ export function errorResponse(err: unknown, msg: string) {
     };
   }
   if (err instanceof AuditUnavailableError) {
-    log('ERROR', msg, { error: err.name });
+    log('ERROR', msg, errorInfo(err));
     return { statusCode: 503, body: 'service temporarily unavailable, please retry' };
   }
-  log('ERROR', msg, { error: (err as Error).name });
+  log('ERROR', msg, errorInfo(err));
   return { statusCode: 500, body: 'internal error' };
 }

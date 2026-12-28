@@ -82,6 +82,13 @@ describe('listPatientFiles', () => {
     expect(res.statusCode).toBe(503);
     expect(typeof res.body).toBe('string');
   });
+
+  it('logs the AWS reason when the audit write is refused', async () => {
+    mockAudit.mockRejectedValue(Object.assign(new Error('not authorized'), { name: 'AccessDeniedException' }));
+    const res = await listPatientFiles({ patientId: '1', callerSub: STAFF, isAdmin: false });
+    expect(res.statusCode).toBe(503);
+    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('"accessDenied":"not authorized"'));
+  });
 });
 
 describe('getUploadUrl', () => {
