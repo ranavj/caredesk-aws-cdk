@@ -1,59 +1,35 @@
-# Web
+# CareDesk web
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+The Angular 22 app of [CareDesk](../README.md): sign-in with MFA, patients, appointments, patient files and the AI assistant.
+It is a PWA: a banner offers a reload when a new version is ready.
 
-## Development server
+> **Dummy data only.**
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Commands
 
 ```bash
-ng generate component component-name
+npm install
+npm run config      # reads the deployed stack outputs into git-ignored config files (needs an AWS profile)
+npx ng serve        # http://localhost:4200; the docs bucket accepts no other local port
+npm test            # unit tests (Vitest)
+npm run build
+npm run deploy      # upload the site to S3 and refresh CloudFront (Dev)
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+`npm run config` writes `src/app/amplify-config.ts`. It holds public ids, not secrets, but it is different for every account.
 
-```bash
-ng generate --help
-```
+## Folders in `src/app`
 
-## Building
+| Folder | What it does |
+|---|---|
+| `auth/` | Cognito sign-in and the token |
+| `api/` | GraphQL calls |
+| `patients/`, `appointments/` | Lists; staff see their own ward |
+| `files/` | Upload, list and download of patient files |
+| `assistant/` | AI assistant |
+| `update/` | "New version ready" banner |
 
-To build the project run:
+## Good to know
 
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- File names are never sent to the server: a name can contain patient data.
+- Access is decided on the server. Hiding a button here is only for convenience.
