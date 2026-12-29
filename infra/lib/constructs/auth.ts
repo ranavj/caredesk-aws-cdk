@@ -11,6 +11,8 @@ export interface AuthProps {
   readonly bucket: s3.IBucket;
   /** Key used to encrypt the bucket. */
   readonly key: kms.IKey;
+  /** Prod: users and their logins must never be deleted with the stack. */
+  readonly keepData: boolean;
 }
 
 /**
@@ -49,7 +51,8 @@ export class Auth extends Construct {
       mfa: cognito.Mfa.OPTIONAL,
       mfaSecondFactor: { sms: false, otp: true },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      deletionProtection: props.keepData || undefined, // undefined: leave the setting out in Dev
+      removalPolicy: props.keepData ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
     });
 
     // Public SPA client: no secret, SRP sign-in only (password never sent over the network).
