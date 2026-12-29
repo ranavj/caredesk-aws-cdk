@@ -343,7 +343,7 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
       - Seekh (audit log se gina): limit poori request pehle se nahi rokti. 6 alag tareekh → 5 chale, 6th ruka, client ko `data: null`. 6 bilkul same alias → sirf 1 Lambda run (AppSync shayad same calls jodta hai). Mutation mein error ka matlab "kuch save nahi hua" nahi (5 tak save ho sakte hain)
     - [ ] WAF rate limit (bahut saari requests)
     - Seekh: AppSync Console ka User Pools login fail (shayad isliye ki client par sirf SRP hai) → test terminal se, token app ke session storage se
-    - [ ] Audit likhna fail ho to alag alarm (`AuditUnavailableError`)
+    - [x] Audit likhna fail ho to alag alarm (2026-12-29): `AuditFailureAlarm`, 7 Lambda ke log par filter, 5 min mein 1 par `ALARM`; nakli log line se bajakar dekha (~1.5 min mein baja). Abhi sirf Console mein dikhta hai, notification SNS ke baad
   - [ ] 6 S3 Object Lock tijori (Firehose ya export), CloudTrail data events (S3 object access)
 - [ ] SES se email notification
 
