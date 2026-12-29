@@ -51,16 +51,15 @@ new WebStack(app, `${prefix}-Web`, {
   uploadHost: stateful.bucket.bucketRegionalDomainName,
 });
 
-// Dev only: code in a pull request is not reviewed yet, so it gets no way into Prod
-if (!isProd) {
-  new GitHubStack(app, `${prefix}-GitHub`, {
-    env,
-    description: 'CareDesk: lets GitHub Actions sign in to AWS without access keys (OIDC)',
-    // From https://api.github.com/repos/ranavj/caredesk-aws-cdk (owner.id and id); both are public
-    repository: 'ranavj@8434649/caredesk-aws-cdk@1480739389',
-    stackPrefix: `${prefix}-`,
-  });
-}
+new GitHubStack(app, `${prefix}-GitHub`, {
+  env,
+  description: 'CareDesk: lets GitHub Actions sign in to AWS without access keys (OIDC)',
+  // From https://api.github.com/repos/ranavj/caredesk-aws-cdk (owner.id and id); both are public
+  repository: 'ranavj@8434649/caredesk-aws-cdk@1480739389',
+  stackPrefix: `${prefix}-`,
+  environment: isProd ? 'production' : 'dev',
+  allowPullRequests: !isProd,
+});
 
 // Temporary, paid lab: only synthesized when run with `-c docdb=true`
 if (app.node.tryGetContext('docdb') === 'true') {

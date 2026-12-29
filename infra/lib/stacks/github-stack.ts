@@ -1,6 +1,7 @@
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
+import { DeployRole } from '../constructs/deploy-role';
 
 export interface GitHubStackProps extends cdk.StackProps {
   /**
@@ -10,6 +11,11 @@ export interface GitHubStackProps extends cdk.StackProps {
   readonly repository: string;
   /** Pull requests may read the templates of stacks whose name starts with this, e.g. "CareDesk-". */
   readonly stackPrefix: string;
+
+  /** GitHub environment that may deploy to this account: "dev" or "production". */
+  readonly environment: string;
+  /** False in Prod: pull request code is not reviewed yet, so it gets no way in. */
+  readonly allowPullRequests: boolean;
 }
 
 /**
@@ -26,6 +32,14 @@ export class GitHubStack extends cdk.Stack {
       clientIds: ['sts.amazonaws.com'],
     });
 
+    new DeployRole(this, 'Deploy', {
+      providerArn: provider.oidcProviderArn,
+      repository: props.repository,
+      environment: props.environment,
+    });
+
+    if (!props.allowPullRequests) return;
+    
     // For pull request checks. Each check adds only what it needs.
     // Pull request code is not reviewed yet, so this role must never be able to change anything.
     const pullRequestRole = new iam.Role(this, 'PullRequestRole', {
