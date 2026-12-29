@@ -48,6 +48,20 @@ it('lets every Lambda that writes audit records put events on the bus', () => {
   expect(missing).toEqual([]);
 });
 
+it('watches the log of every Lambda that writes audit records', () => {
+  const auditLogs = functions
+    .filter(([, fn]) => fn.Properties.Environment?.Variables?.AUDIT_BUS_NAME)
+    .map(([, fn]) => fn.Properties.LoggingConfig.LogGroup.Ref);
+  const watched = Object.values(template.findResources('AWS::Logs::MetricFilter', {
+    Properties: { MetricTransformations: [{ MetricName: 'AuditWriteFailed' }] },
+  })).map((f) => f.Properties.LogGroupName.Ref);
+  expect(watched.sort()).toEqual(auditLogs.sort());
+
+  template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+    Namespace: 'CareDesk/Audit', MetricName: 'AuditWriteFailed', Threshold: 1,
+  });
+});
+
 // Signing a link works without these, so a missing one shows up only when the browser opens the link
 it.each([
   ['GetDownloadUrlFn', ['s3:GetObject', 'kms:Decrypt']],

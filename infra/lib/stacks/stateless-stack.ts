@@ -13,6 +13,7 @@ import { Construct } from 'constructs';
 import { AppFunction } from '../constructs/app-function';
 import { DataApiFunction } from '../constructs/data-api-function';
 import { AssistantGuardrail } from '../constructs/assistant-guardrail';
+import { AuditFailureAlarm } from '../constructs/audit-failure-alarm';
 import { CareDeskApi } from '../constructs/api';
 
 export interface StatelessStackProps extends cdk.StackProps {
@@ -259,6 +260,20 @@ export class StatelessStack extends cdk.Stack {
         StringEquals: { 'kms:ViaService': `secretsmanager.${this.region}.amazonaws.com` },
       },
     }));
+
+    // ---------- Alarms ----------
+
+    new AuditFailureAlarm(this, 'AuditFailureAlarm', {
+      auditors: {
+        ListPatients: listPatientsFn,
+        AddPatient: addPatientFn,
+        ListAppointments: listAppointmentsFn,
+        GetUploadUrl: getUploadUrlFn,
+        ListPatientFiles: listPatientFilesFn,
+        GetDownloadUrl: getDownloadUrlFn,
+        AskAssistant: askAssistantFn,
+      },
+    });
 
     // ---------- GraphQL API (AppSync) ----------
 

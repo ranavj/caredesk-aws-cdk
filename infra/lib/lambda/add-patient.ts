@@ -1,6 +1,6 @@
 import type { Context } from 'aws-lambda';
 import { execute } from './shared/db';
-import { log } from './shared/log';
+import { errorInfo, log } from './shared/log';
 import { errorResponse } from './shared/http';
 import { audit, type AuditEvent } from './shared/audit';
 
@@ -42,7 +42,7 @@ export const handler = async (event: Event, context: Context) => {
       await audit({ ...who, target: `patient:${insertId}`, result: 'ALLOWED' });
     } catch (err) {
       log('ERROR', 'add patient outcome audit failed', {
-        id: insertId, requestId: context.awsRequestId, error: (err as Error).name,
+        id: insertId, requestId: context.awsRequestId, ...errorInfo(err),
       });
     }
 
