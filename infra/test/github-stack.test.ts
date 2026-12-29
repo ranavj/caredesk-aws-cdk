@@ -2,38 +2,68 @@ import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { GitHubStack } from '../lib/stacks/github-stack';
 
-const template = Template.fromStack(
+const synth = (environment: string, allowPullRequests: boolean) => Template.fromStack(
   new GitHubStack(new cdk.App(), 'Test', {
-    repository: 'owner@1/repo@2', stackPrefix: 'CareDesk-',
+    repository: 'owner@1/repo@2', stackPrefix: 'CareDesk-', environment, allowPullRequests,
   }),
 );
-const roles = Object.values(template.findResources('AWS::IAM::Role'));
+const dev = synth('dev', true);
+const prod = synth('production', false);
 
-it('trusts only pull requests of our own repository, by exact match', () => {
-  expect(roles).toHaveLength(1);
-  const statements = roles[0].Properties.AssumeRolePolicyDocument.Statement;
-  expect(statements).toHaveLength(1);
-  expect(statements[0]).toMatchObject({ Effect: 'Allow', Action: 'sts:AssumeRoleWithWebIdentity' });
-  // The whole condition block: an extra StringLike or a missing sub must fail this test
-  expect(statements[0].Condition).toEqual({
-    StringEquals: {
-      'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-      'token.actions.githubusercontent.com:sub': 'repo:owner@1/repo@2:pull_request',
-    },
+/** Who may use each role: the exact conditions of its trust policy. */
+const trusted = (template: Template) => Object.values(template.findResources('AWS::IAM::Role'))
+  .map((role) => {
+    const statements = role.Properties.AssumeRolePolicyDocument.Statement;
+    expect(statements).toHaveLength(1);
+    expect(statements[0]).toMatchObject({ Effect: 'Allow', Action: 'sts:AssumeRoleWithWebIdentity' });
+    return statements[0].Condition;
   });
+
+/** Every action that the roles of this stack allow. */
+const actions = (template: Template) => Object.values(template.findResources('AWS::IAM::Policy'))
+  .flatMap((policy) => policy.Properties.PolicyDocument.Statement)
+  .flatMap((statement) => statement.Action);
+
+// The whole condition block: an extra StringLike or a missing sub must fail the tests
+const only = (subject: string) => ({
+  StringEquals: {
+    'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+    'token.actions.githubusercontent.com:sub': `repo:owner@1/repo@2:${subject}`,
+  },
 });
 
-it('lets pull requests read our stack templates and nothing else', () => {
-  const policies = Object.values(template.findResources('AWS::IAM::Policy'));
-  expect(policies).toHaveLength(1);
-  const statements = policies[0].Properties.PolicyDocument.Statement;
-  expect(statements).toHaveLength(1);
-  expect(statements[0].Effect).toBe('Allow');
-  // Pull request code runs before review: a new action here needs a very good reason
-  expect(statements[0].Action).toEqual(['cloudformation:DescribeStacks', 'cloudformation:GetTemplate']);
-  expect(JSON.stringify(statements[0].Resource)).toContain(':stack/CareDesk-*/*');
+it('Prod trusts only the production environment, never a pull request', () => {
+  expect(trusted(prod)).toEqual([only('environment:production')]);
+});
 
-  template.resourceCountIs('AWS::IAM::ManagedPolicy', 0);
-  expect(roles[0].Properties.ManagedPolicyArns).toBeUndefined();
-  expect(roles[0].Properties.Policies).toBeUndefined();
+it('Dev trusts the dev environment and pull requests', () => {
+  const conditions = trusted(dev);
+  expect(conditions).toHaveLength(2);
+  expect(conditions).toEqual(expect.arrayContaining([only('environment:dev'), only('pull_request')]));
+});
+
+it('gives the roles nothing more than they need', () => {
+  // Deploy role: hand over to the CDK bootstrap roles
+  expect(actions(prod)).toEqual(['sts:AssumeRole']);
+  // Pull request role: read our templates. Its code runs before review, so a new action needs a very good reason
+  expect(actions(dev).sort()).toEqual([
+    'cloudformation:DescribeStacks', 'cloudformation:GetTemplate', 'sts:AssumeRole',
+  ]);
+});
+
+it('names every role and stack it may reach, without a plain wildcard', () => {
+  for (const template of [dev, prod]) {
+    template.resourceCountIs('AWS::IAM::ManagedPolicy', 0);
+    for (const role of Object.values(template.findResources('AWS::IAM::Role'))) {
+      expect(role.Properties.ManagedPolicyArns).toBeUndefined();
+      expect(role.Properties.Policies).toBeUndefined();
+    }
+    const resources = Object.values(template.findResources('AWS::IAM::Policy'))
+      .flatMap((policy) => policy.Properties.PolicyDocument.Statement)
+      .flatMap((statement) => statement.Resource)
+      .map((resource) => JSON.stringify(resource));
+    for (const resource of resources) {
+      expect(resource).toMatch(/:role\/cdk-hnb659fds-(deploy|file-publishing|lookup)-role-|:stack\/CareDesk-\*\/\*/);
+    }
+  }
 });
