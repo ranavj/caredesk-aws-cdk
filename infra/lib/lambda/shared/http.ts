@@ -5,7 +5,8 @@ import { errorInfo, log } from './log';
 /**
  * Maps an error to an HTTP-style response.
  * - DbUnavailableError -> 503 + Retry-After (temporary; the client should retry)
- * - AuditUnavailableError -> 503 (fail closed: no audit record means no access)
+ * - AuditUnavailableError -> 500 (fail closed: no audit record means no access). Not 503: the UI shows
+ *   503 as "waking up, wait 30 seconds", and waiting does not fix a missing permission
  * - anything else      -> 500 (a real bug; details stay in the logs)
  */
 export function errorResponse(err: unknown, msg: string) {
@@ -19,7 +20,7 @@ export function errorResponse(err: unknown, msg: string) {
   }
   if (err instanceof AuditUnavailableError) {
     log('ERROR', msg, errorInfo(err));
-    return { statusCode: 503, body: 'service temporarily unavailable, please retry' };
+    return { statusCode: 500, body: 'internal error' };
   }
   log('ERROR', msg, errorInfo(err));
   return { statusCode: 500, body: 'internal error' };

@@ -23,6 +23,9 @@ const CONTENT_TYPES: Record<string, ContentType> = {
   'image/png': 'PNG',
 };
 
+// For the name of the saved file
+const EXTENSIONS: Record<ContentType, string> = { PDF: 'pdf', JPEG: 'jpg', PNG: 'png' };
+
 // A mutation, because it issues access to a file
 const GET_DOWNLOAD_URL = /* GraphQL */ `
   mutation GetDownloadUrl($fileId: ID!) {
@@ -59,15 +62,31 @@ export class FilesService {
     return data.listPatientFiles;
   }
 
-  /** Asks for a one-minute link (ward check + audit), then lets the browser save the file. */
-  async download(fileId: string): Promise<void> {
-    const { getDownloadUrl } = await this.api.query<{ getDownloadUrl: { url: string } }>(GET_DOWNLOAD_URL, { fileId });
-    // S3 answers with "Content-Disposition: attachment", so the browser saves the file and stays on this page.
+  /** Asks for a one-minute link (ward check + audit), gets the file from S3 and saves it. */
+  async download(patientId: string, file: PatientFile): Promise<void> {
+    const { getDownloadUrl } = await this.api.query<{ getDownloadUrl: { url: string } }>(
+      GET_DOWNLOAD_URL,
+      { fileId: file.id },
+    );
+
+    // fetch, not a page change: if S3 refuses, the user sees our message and not the S3 error page.
     // Never log or keep the link; anyone who has it can read the file until it expires.
+    let content: Blob;
+    try {
+      const res = await fetch(getDownloadUrl.url, { referrerPolicy: 'no-referrer' });
+      if (!res.ok) throw new Error(`S3 answered ${res.status}`);
+      content = await res.blob(); // in memory; uploads are limited to 10 MB in the UI
+    } catch {
+      throw new ApiError('DownloadFailed', 'Download failed');
+    }
+
     const link = document.createElement('a');
-    link.href = getDownloadUrl.url;
-    link.rel = 'noreferrer';
+    link.href = URL.createObjectURL(content);
+    // `download` makes the browser save the file, never open it: a disguised HTML file must not run
+    link.download = `patient-${patientId}-file-${file.id}.${EXTENSIONS[file.contentType]}`;
     link.click();
+    // Free the memory, but only after the browser has had time to start saving
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
   }
 
   /** Asks the API for a short-lived link (ward check + audit), then sends the file straight to S3. */

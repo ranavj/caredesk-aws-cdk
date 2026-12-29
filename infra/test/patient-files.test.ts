@@ -79,14 +79,14 @@ describe('listPatientFiles', () => {
   it('returns no data when the audit write fails', async () => {
     mockAudit.mockResolvedValue({ FailedEntryCount: 1 });
     const res = await listPatientFiles({ patientId: '1', callerSub: STAFF, isAdmin: false });
-    expect(res.statusCode).toBe(503);
+    expect(res.statusCode).toBe(500);
     expect(typeof res.body).toBe('string');
   });
 
   it('logs the AWS reason when the audit write is refused', async () => {
     mockAudit.mockRejectedValue(Object.assign(new Error('not authorized'), { name: 'AccessDeniedException' }));
     const res = await listPatientFiles({ patientId: '1', callerSub: STAFF, isAdmin: false });
-    expect(res.statusCode).toBe(503);
+    expect(res.statusCode).toBe(500);
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('"accessDenied":"not authorized"'));
   });
 });
@@ -146,7 +146,7 @@ describe('getDownloadUrl', () => {
   it('keeps the link back when the audit write fails', async () => {
     mockAudit.mockResolvedValue({ FailedEntryCount: 1 });
     const res = await ask();
-    expect(res.statusCode).toBe(503);
+    expect(res.statusCode).toBe(500);
     expect(JSON.stringify(res)).not.toContain('https://');
   });
 });

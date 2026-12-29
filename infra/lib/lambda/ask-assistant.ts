@@ -157,7 +157,7 @@ export const handler = async (event: Event) => {
     }
     if (err instanceof AuditUnavailableError) {
       log('ERROR', 'assistant audit failed', errorInfo(err));
-      return { statusCode: 503, body: 'service temporarily unavailable, please retry' };
+      return { statusCode: 500, body: 'internal error' }; // 503 would say "safety check unavailable"
     }
     // Status check (not instanceof): works for both the Anthropic and the Bedrock client
     if ((err as { status?: number }).status === 429) {

@@ -53,7 +53,7 @@ export class PatientFiles {
     this.downloading.set(file.id);
     this.downloadError.set('');
     try {
-      await this.filesService.download(file.id);
+      await this.filesService.download(this.patientId(), file);
     } catch (err) {
       this.downloadError.set(
         (err instanceof ApiError && DOWNLOAD_ERRORS[err.type]) || 'Could not download the file. Please try again.',
