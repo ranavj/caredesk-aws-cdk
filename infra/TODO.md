@@ -314,8 +314,9 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
   - [x] 2 Prod suraksha (code, 2026-12-29): Aurora, S3, KMS, Cognito `RETAIN`; Aurora + Cognito `deletionProtection`; 7 din backup; bucket apne aap khaali nahi; Stateful stack `terminationProtection`; PR wala GitHub role sirf Dev mein. Baaki: Prod ka pehla deploy (bootstrap, `db:migrate`, `db:users`, web address `webOrigins.prod` mein), DB secrets par `RETAIN` sochna
   - [ ] 3 GitHub environments + deploy role. Kram zaroori: **pehle GitHub par taala, phir AWS mein role** (workflow mein likha environment na ho to GitHub use bina taale ke khud bana deta hai)
     - [x] Deploy role ka code (2026-12-29): `lib/constructs/deploy-role.ts`; trust exact `environment:dev` / `environment:production`; ijazat sirf CDK bootstrap roles ki; Prod mein PR role nahi; tests
-    - [ ] GitHub: `production` par approval (akele hain, to khud approve; checklist doosre developer ki nazar se) aur sirf `v*` release tag; `dev` sirf `main` se
-    - [ ] Role deploy: Dev, phir Prod (Prod mein pehle `cdk bootstrap`)
+    - [x] GitHub (2026-12-29, API se jaancha): `production` par approval (akele hain, to khud approve; checklist doosre developer ki nazar se) aur sirf `v*` release tag; `dev` sirf `main` se
+    - [x] Role Dev mein deploy (2026-12-29); ARN `dev` environment ke secret `AWS_DEPLOY_ROLE_ARN` mein
+    - [ ] Role Prod mein (pehle `cdk bootstrap`)
   - [ ] 4 Deploy workflow (2026-12-29, Vijay ka faisla: release se): merge → Dev apne aap → test → release tag `v1.0.0` → approval → wahi code Prod. Hotfix: Prod wale tag se branch, phir cherry-pick `main` mein
   - [ ] 5 Todkar seekhna: galat deploy, phir rollback; incident note
 - [ ] Hafta 3 security (2026-12-29 ko tay kiya; deploy role banane se **pehle** 1-3):
