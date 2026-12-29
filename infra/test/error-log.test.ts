@@ -16,7 +16,8 @@ it('logs why the audit write was refused, but never tells the browser', () => {
   expect(lastLog()).toEqual({
     level: 'ERROR', msg: 'failed', error: 'AuditUnavailableError', cause: 'AccessDeniedException', accessDenied: DENIED,
   });
-  expect(res.statusCode).toBe(503);
+  // Not 503: the UI would say "waking up"
+  expect(res).toEqual({ statusCode: 500, body: 'internal error' });
   expect(JSON.stringify(res)).not.toContain('PutEvents');
 });
 

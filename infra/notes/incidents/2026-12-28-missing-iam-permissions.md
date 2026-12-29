@@ -33,10 +33,11 @@ I removed one permission at a time and looked for the cause as if I did not know
 - `test/lambda-permissions.test.ts` checks the audit, S3 and KMS permissions. All 16 tests had passed
   with the permission missing; the new tests fail in both cases.
 
+- Added on 2026-12-29: a failed audit write now answers 500, so the screen no longer says "waking up".
+  Downloads use `fetch`, so the user sees our message and not the S3 page with the account ID.
+
 ## Still open
 
-- The screen must not say "waking up" when the audit write failed.
-- A failed download shows the S3 page, with the account ID and role name, to the user.
 - There is no alarm for `AuditUnavailableError`.
 - The audit record `GET_DOWNLOAD_URL` / `ALLOWED` means "a link was given", not "the file was read".
   CloudTrail data events would show the read.

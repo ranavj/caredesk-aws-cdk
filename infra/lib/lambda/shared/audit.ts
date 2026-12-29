@@ -17,7 +17,7 @@ export interface AuditEvent {
   requestId?: string;             // links the ATTEMPTED and ALLOWED records of one request
 }
 
-/** Thrown when the audit record could not be written; callers must fail closed (503). */
+/** Thrown when the audit record could not be written; callers must fail closed (500). */
 export class AuditUnavailableError extends Error {
   name = 'AuditUnavailableError';
 }

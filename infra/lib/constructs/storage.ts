@@ -6,7 +6,7 @@ import { Construct } from 'constructs';
 
 export interface StorageProps {
   readonly key: kms.IKey;
-  /** Web app origins allowed to PUT files with a presigned URL (browser CORS). */
+  /** Web app origins that may upload and download files with a presigned URL (browser CORS). */
   readonly allowedOrigins: string[];
 }
 
@@ -29,9 +29,10 @@ export class Storage extends Construct {
       enforceSSL: true,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
-      // Browsers may only PUT (upload with a presigned URL), only from our web app
+      // Only our web app may upload (PUT) and read downloads (GET) in the browser.
+      // CORS gives no access to the files: every request still needs a valid presigned URL.
       cors: [{
-        allowedMethods: [s3.HttpMethods.PUT],
+        allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET],
         allowedOrigins: props.allowedOrigins,
         allowedHeaders: ['content-type'],
         maxAge: 3000, // seconds the browser may cache the preflight answer

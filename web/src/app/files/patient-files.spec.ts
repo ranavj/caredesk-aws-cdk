@@ -44,29 +44,47 @@ describe('PatientFiles', () => {
   });
 
   describe('download', () => {
-    const opened: string[] = [];
+    const LINK = 'https://bucket.example/signed';
+    const saved: { href: string; name: string }[] = [];
+    const get = vi.fn();
+    const alert = () => el().querySelector('[role=alert]')?.textContent;
     const downloadButton = () => el().querySelector<HTMLButtonElement>('li button')!;
     beforeEach(async () => {
-      opened.length = 0;
+      saved.length = 0;
+      get.mockReset().mockResolvedValue({ ok: true, status: 200, blob: async () => new Blob(['pdf']) });
+      vi.stubGlobal('fetch', get);
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:file');
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-        opened.push(this.href);
+        saved.push({ href: this.href, name: this.download });
       });
       await toggle();
     });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
 
-    it('sends only the file id and opens the link it gets back', async () => {
-      query.mockResolvedValue({ getDownloadUrl: { url: 'https://bucket.example/signed' } });
+    it('sends only the file id, then saves the file from the link it gets back', async () => {
+      query.mockResolvedValue({ getDownloadUrl: { url: LINK } });
       downloadButton().click();
-      await vi.waitFor(() => expect(opened).toEqual(['https://bucket.example/signed']));
+      await vi.waitFor(() => expect(saved).toEqual([{ href: 'blob:file', name: 'patient-1-file-1.pdf' }]));
+      expect(get).toHaveBeenCalledExactlyOnceWith(LINK, { referrerPolicy: 'no-referrer' });
       expect(query.mock.lastCall).toEqual([expect.stringContaining('getDownloadUrl'), { fileId: '1' }]);
     });
 
-    it('shows a message and opens nothing when access is refused', async () => {
+    it('shows a message and never contacts S3 when access is refused', async () => {
       query.mockRejectedValue(new ApiError('Forbidden', 'not allowed for this file'));
       downloadButton().click();
-      await vi.waitFor(() => expect(el().querySelector('[role=alert]')?.textContent).toContain('You cannot download this file.'));
-      expect(opened).toEqual([]);
+      await vi.waitFor(() => expect(alert()).toContain('You cannot download this file.'));
+      expect(get).not.toHaveBeenCalled();
+    });
+
+    it('shows our own message and saves nothing when S3 refuses the link', async () => {
+      query.mockResolvedValue({ getDownloadUrl: { url: LINK } });
+      get.mockResolvedValue({ ok: false, status: 403, blob: async () => new Blob(['<Error>']) });
+      downloadButton().click();
+      await vi.waitFor(() => expect(alert()).toContain('Could not download the file. Please try again.'));
+      expect(saved).toEqual([]);
     });
   });
 
