@@ -6,6 +6,8 @@ import { Construct } from 'constructs';
 export interface EncryptionProps {
   /** Log groups whose name starts with this prefix may use the key (e.g. "CareDesk-"). */
   readonly logGroupPrefix: string;
+  /** Prod: without this key, encrypted files and logs can never be read again. */
+  readonly keepData: boolean;
 }
 
 /**
@@ -23,7 +25,7 @@ export class Encryption extends Construct {
       description: 'CareDesk key for documents and logs',
       enableKeyRotation: true,
       pendingWindow: cdk.Duration.days(7),
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      removalPolicy: props.keepData ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
     });
 
     // Allow the CloudWatch Logs service to use the key, only for our log groups

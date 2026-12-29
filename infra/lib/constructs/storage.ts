@@ -8,6 +8,8 @@ export interface StorageProps {
   readonly key: kms.IKey;
   /** Web app origins that may upload and download files with a presigned URL (browser CORS). */
   readonly allowedOrigins: string[];
+  /** Prod: deleting or replacing the stack must never delete the data. */
+  readonly keepData: boolean;
 }
 
 /**
@@ -27,11 +29,12 @@ export class Storage extends Construct {
       encryptionKey: props.key,
       bucketKeyEnabled: true,
       enforceSSL: true,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
+      removalPolicy: props.keepData ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: !props.keepData,
       // Only our web app may upload (PUT) and read downloads (GET) in the browser.
       // CORS gives no access to the files: every request still needs a valid presigned URL.
-      cors: [{
+      // No origins yet (first deploy of a stage, before its web address exists): no rule, so no browser access.
+      cors: props.allowedOrigins.length === 0 ? undefined : [{
         allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET],
         allowedOrigins: props.allowedOrigins,
         allowedHeaders: ['content-type'],

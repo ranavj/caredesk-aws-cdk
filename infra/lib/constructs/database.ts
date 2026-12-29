@@ -6,6 +6,8 @@ import { Construct } from 'constructs';
 
 export interface DatabaseProps {
   readonly vpc: ec2.IVpc;
+  /** Prod: deleting or replacing the stack must never delete the data. */
+  readonly keepData: boolean;
 }
 
 /**
@@ -39,9 +41,9 @@ export class Database extends Construct {
       defaultDatabaseName: 'caredesk',
       storageEncrypted: true,
       enableDataApi: true,
-      backup: { retention: cdk.Duration.days(1) },
-      deletionProtection: false,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      backup: { retention: cdk.Duration.days(props.keepData ? 7 : 1) },
+      deletionProtection: props.keepData,
+      removalPolicy: props.keepData ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
     });
     this.adminSecret = this.cluster.secret!;
 

@@ -18,6 +18,10 @@ import { DeniedAccessAlarm } from '../constructs/denied-access-alarm';
 export interface StatefulStackProps extends cdk.StackProps {
   /** Log groups starting with this prefix may use the KMS key (covers both stacks). */
   readonly logGroupPrefix: string;
+  /** Web app addresses that may upload and download files. */
+  readonly webOrigins: string[];
+  /** True in Prod: database, files, key and users survive a stack delete or replace. */
+  readonly keepData: boolean;
 }
 
 /**
@@ -46,16 +50,18 @@ export class StatefulStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: StatefulStackProps) {
     super(scope, id, props);
 
+    const { keepData } = props;
     const network = new Network(this, 'Network');
-    const encryption = new Encryption(this, 'Encryption', { logGroupPrefix: props.logGroupPrefix });
+    const encryption = new Encryption(this, 'Encryption', { logGroupPrefix: props.logGroupPrefix, keepData });
     const storage = new Storage(this, 'Storage', {
       key: encryption.key,
-      allowedOrigins: this.node.getContext('webOrigins'),
+      allowedOrigins: props.webOrigins,
+      keepData,
     });
     const audit = new Audit(this, 'Audit', { key: encryption.key, logGroupPrefix: props.logGroupPrefix });
     new DeniedAccessAlarm(this, 'DeniedAccessAlarm', { auditLogGroup: audit.logGroup });
-    const auth = new Auth(this, 'Auth', { bucket: storage.bucket, key: encryption.key });
-    const database = new Database(this, 'Database', { vpc: network.vpc });
+    const auth = new Auth(this, 'Auth', { bucket: storage.bucket, key: encryption.key, keepData });
+    const database = new Database(this, 'Database', { vpc: network.vpc, keepData });
 
     this.vpc = network.vpc;
     this.key = encryption.key;

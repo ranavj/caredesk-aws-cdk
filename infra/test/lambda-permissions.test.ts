@@ -5,10 +5,12 @@ import { StatelessStack } from '../lib/stacks/stateless-stack';
 
 // Skip esbuild: this test reads the template, it does not run the Lambdas
 const app = new cdk.App({
-  context: { 'aws:cdk:bundling-stacks': [], webOrigins: ['https://example.com'] },
+  context: { 'aws:cdk:bundling-stacks': [] },
 });
 const env = { account: '111111111111', region: 'ap-southeast-2' }; // fake account
-const stateful = new StatefulStack(app, 'Stateful', { env, logGroupPrefix: 'Test-' });
+const stateful = new StatefulStack(app, 'Stateful', {
+  env, logGroupPrefix: 'Test-', webOrigins: ['https://example.com'], keepData: false,
+});
 const template = Template.fromStack(new StatelessStack(app, 'Stateless', {
   env,
   vpc: stateful.vpc,
