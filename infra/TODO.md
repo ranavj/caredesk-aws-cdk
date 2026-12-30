@@ -47,17 +47,18 @@ Roz: 2.5h project · 1h todna + theek karna / AWS gehrai · 1h DSA ya JS/Angular
 | 1 · 22-27 Dec | Audit poora, denied alarm, download URL, upload UI | IAM permission hatao, logs se wajah |
 | 2 · 28 Dec-3 Jan | Jest, GitHub Actions + OIDC, PR par `cdk diff` | Kharab build pipeline mein roko |
 | 3 · 4-10 Jan | Dev/Prod accounts, approval, rollback | Galat deploy, phir rollback |
-| 4 · 11-17 Jan | Dashboards, tracing, load test, SQL indexes | Slow query, Lambda throttling |
-| 5 · 18-24 Jan | Booking + Wallet: API Gateway, DynamoDB, transactions, idempotency | Do log ek hi slot book karein |
-| 6 · 25-31 Jan | SQS, DLQ, Step Functions, refund flow | Payment hua, booking fail |
-| 7 · 1-7 Feb | Docker, ECS Fargate, ek hissa Terraform se | Container crash, health check fail |
-| 8 · 8-14 Feb | AWS Developer Associate taiyaari + exam | |
-| 9 · 15-21 Feb | System design: 6 problems | |
-| 10 · 22-28 Feb | Mock interviews, resume, kamzor topics | |
+| 4 · 11-17 Jan | **Naya project** (event ticket booking + wallet + AI): design kaagaz par, repo, CI/CD, login | Design par sawaal: pehle kya tootega? |
+| 5 · 18-24 Jan | Seat booking: API Gateway, DynamoDB, transactions, idempotency | Do log ek hi seat book karein |
+| 6 · 25-31 Jan | Payment (test mode), wallet, SQS, DLQ, Step Functions, refund | Payment hua, booking fail |
+| 7 · 1-7 Feb | Docker, ECS Fargate, load balancer, cache, load test | Container crash, health check fail |
+| 8 · 8-14 Feb | AI: RAG (policy), support agent (tools, human approval) | Prompt injection, AI band ho to booking chale |
+| 9 · 15-21 Feb | Evals CI mein, tracing, dashboards | Kharab prompt ko evals roke; slow query, Lambda throttling |
+| 10 · 22-28 Feb | Mock interviews, resume, system design (isi project se), kamzor topics | |
 
+- **Plan badla (2026-12-29, Vijay ka faisla):** CareDesk hafta 3 par poora, phir naya bada project Feb ant tak. AWS Developer Associate exam March mein. CareDesk ka hafta 4 (dashboards, tracing, SQL indexes) naye project mein. Roz 1 ghanta DSA/JS chalta rahega
 - Har hafte ka saboot: chalta feature + tests, ek incident note (kya toota, kaise pakda, fix, aage kaise rokein), ek 2-minute kahani
-- Apply hafta 4 se shuru. Peeche rahein to pehle Terraform, phir ECS kaato; CI/CD, SQS, IAM, system design nahi
-- ECS, load balancer, Aurora kaam ke baad usi din band. Bedrock quota Jan mein dobara maangna (mile to RAG hafta 4 ya 9)
+- Apply hafta 4 se shuru. Peeche rahein to pehle smart search, phir wallet ke extra features kaato; CI/CD, SQS, load test, support agent + evals nahi. Terraform sirf time bache to
+- ECS, load balancer, Aurora kaam ke baad usi din band. Bedrock quota Jan mein dobara maangna (mile to RAG hafta 8)
 - Neeche ka JD roadmap features ki detail ke liye hai; kram is plan se
 
 ## Roadmap (JD ke hisaab se, 2026-12-17)
@@ -318,6 +319,9 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
     - [x] Role Dev mein deploy (2026-12-29); ARN `dev` environment ke secret `AWS_DEPLOY_ROLE_ARN` mein
     - [ ] Role Prod mein (pehle `cdk bootstrap`)
   - [ ] 4 Deploy workflow (2026-12-29, Vijay ka faisla: release se): merge → Dev apne aap → test → release tag `v1.0.0` → approval → wahi code Prod. Hotfix: Prod wale tag se branch, phir cherry-pick `main` mein
+    - [ ] Dev hissa: `.github/workflows/deploy.yml` (CI pass → `cdk deploy` → website) likha; role ko website bucket + CloudFront ki ijazat Dev mein deploy (2026-12-30). Baaki: merge ke baad pehla asli run dekhna
+    - Pipeline mein nahi: `CareDesk-GitHub` (pipeline ka apna role, laptop se) aur `db:migrate` (haath se)
+    - [ ] Prod hissa: tag → approval → Prod
   - [ ] 5 Todkar seekhna: galat deploy, phir rollback; incident note
 - [ ] Hafta 3 security (2026-12-29 ko tay kiya; deploy role banane se **pehle** 1-3):
   - [x] GitHub account par 2FA (2026-12-29, Vijay ne chalu kiya)
