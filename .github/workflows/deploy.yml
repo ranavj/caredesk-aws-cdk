@@ -1,0 +1,63 @@
+# Deploys to Dev after a merge to main, once CI has passed on that commit.
+# Not included: database migrations (npm run db:migrate) and the CareDesk-GitHub stack,
+# which holds this workflow's own role. Both are run by hand.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI] # the name in ci.yml
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One deploy at a time. Never cancel one that is running: it could stop halfway.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  dev:
+    # Only a real push to main. A pull request from a fork can also have a branch called "main".
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: dev # GitHub allows this environment only from main, and AWS trusts only this name
+    permissions:
+      contents: read
+      id-token: write # may ask GitHub for the signed token; gives no access to the code
+    steps:
+      # Actions are pinned to a commit: a tag can be moved to other code, a commit cannot
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }} # exactly the commit that CI tested
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # Before the sign-in, so install scripts of packages never see AWS credentials
+      - name: Install backend packages
+        working-directory: infra
+        run: npm ci
+      - name: Install frontend packages
+        working-directory: web
+        run: npm ci
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          # Not a password. Kept as a secret so the AWS account id is masked in the public logs.
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-2
+          role-duration-seconds: 3600
+          mask-aws-account-id: true
+
+      # First, because the website build reads the API address and user pool from these stacks
+      - name: Deploy the backend
+        working-directory: infra
+        # "never": nobody is there to answer a prompt. IAM changes are reviewed in the pull request.
+        run: npx cdk deploy CareDesk-Stateful CareDesk-Stateless CareDesk-Web --exclusively --require-approval never
+      - name: Deploy the website
+        working-directory: web
+        run: npm run deploy

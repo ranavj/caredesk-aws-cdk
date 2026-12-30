@@ -43,12 +43,16 @@ it('Dev trusts the dev environment and pull requests', () => {
 });
 
 it('gives the roles nothing more than they need', () => {
-  // Deploy role: hand over to the CDK bootstrap roles
-  expect(actions(prod)).toEqual(['sts:AssumeRole']);
+  // Deploy role: hand over to the CDK bootstrap roles, and replace the website files
+  const deploy = [
+    'cloudformation:DescribeStacks', 'cloudfront:CreateInvalidation',
+    's3:DeleteObject', 's3:ListBucket', 's3:PutObject', 'sts:AssumeRole',
+  ];
+  expect(actions(prod).sort()).toEqual(deploy);
   // Pull request role: read our templates. Its code runs before review, so a new action needs a very good reason
   expect(actions(dev).sort()).toEqual([
-    'cloudformation:DescribeStacks', 'cloudformation:GetTemplate', 'sts:AssumeRole',
-  ]);
+    ...deploy, 'cloudformation:DescribeStacks', 'cloudformation:GetTemplate',
+  ].sort());
 });
 
 it('names every role and stack it may reach, without a plain wildcard', () => {
@@ -63,7 +67,23 @@ it('names every role and stack it may reach, without a plain wildcard', () => {
       .flatMap((statement) => statement.Resource)
       .map((resource) => JSON.stringify(resource));
     for (const resource of resources) {
-      expect(resource).toMatch(/:role\/cdk-hnb659fds-(deploy|file-publishing|lookup)-role-|:stack\/CareDesk-\*\/\*/);
+      expect(resource).toMatch(/:role\/cdk-hnb659fds-(deploy|file-publishing|lookup)-role-|:stack\/CareDesk-\*\/\*|:distribution\/\*|^"arn:aws:s3:::caredesk-web-\*(\/\*)?"$/);
     }
+  }
+});
+
+it('lets the deploy role change files only in the website bucket of its own account', () => {
+  for (const template of [dev, prod]) {
+    const s3 = Object.values(template.findResources('AWS::IAM::Policy'))
+      .flatMap((policy) => policy.Properties.PolicyDocument.Statement)
+      .filter((statement) => JSON.stringify(statement.Action).includes('s3:'));
+    const condition = { StringEquals: { 's3:ResourceAccount': { Ref: 'AWS::AccountId' } } };
+    expect(s3).toEqual([
+      { Effect: 'Allow', Action: 's3:ListBucket', Resource: 'arn:aws:s3:::caredesk-web-*', Condition: condition },
+      {
+        Effect: 'Allow', Action: ['s3:PutObject', 's3:DeleteObject'],
+        Resource: 'arn:aws:s3:::caredesk-web-*/*', Condition: condition,
+      },
+    ]);
   }
 });

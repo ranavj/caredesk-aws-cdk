@@ -9,7 +9,7 @@ export interface GitHubStackProps extends cdk.StackProps {
    * The numeric ids never change, so nobody can take over access by re-using a deleted name.
    */
   readonly repository: string;
-  /** Pull requests may read the templates of stacks whose name starts with this, e.g. "CareDesk-". */
+  /** Our stacks start with this, e.g. "CareDesk-". The roles reach only these stacks. */
   readonly stackPrefix: string;
 
   /** GitHub environment that may deploy to this account: "dev" or "production". */
@@ -36,6 +36,7 @@ export class GitHubStack extends cdk.Stack {
       providerArn: provider.oidcProviderArn,
       repository: props.repository,
       environment: props.environment,
+      stackPrefix: props.stackPrefix,
     });
 
     if (!props.allowPullRequests) return;
