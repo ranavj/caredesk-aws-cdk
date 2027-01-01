@@ -1,0 +1,29 @@
+# Releases to Prod when a version tag such as v1.0.0 is pushed: tests, then approval, then deploy.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  # Again, although main was tested: a hotfix tag can point to a commit that was never on main
+  test:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      id-token: write # asked for by the cdk-diff job in ci.yml, which is skipped here
+
+  prod:
+    needs: test
+    uses: ./.github/workflows/deploy-stage.yml
+    permissions:
+      contents: read
+      id-token: write # for the AWS sign-in in deploy-stage.yml
+    with:
+      environment: production # waits here until a reviewer approves
+      stage: prod
+      ref: ${{ github.sha }} # the commit of the tag when it was pushed, even if the tag moves later
+    secrets: inherit # lets deploy-stage.yml read the secrets of its environment

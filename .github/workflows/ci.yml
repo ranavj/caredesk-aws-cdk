@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # release.yml runs the same checks before a Prod deploy
 
 # The job token can only read the code
 permissions:

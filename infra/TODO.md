@@ -313,15 +313,17 @@ Roadmap (2026-12-07): `~/caredesk/web` (ab monorepo ka `web/` folder), Angular 2
   - [x] 0 Account `caredesk-prod` (2026-12-29, Vijay ne banaya): Paid plan ($200 tak credits), Sydney, root par MFA, $10 budget alert. Root sirf account ki suraksha ke liye, roz ka kaam nahi. Laptop: user `vijay-prod` (MFA, access key nahi), `aws login --profile caredesk-prod` se kuch ghante ka card; pehli baar galti se root session jud gaya tha, `aws logout` karke theek kiya. Baaki: pipeline chalne ke baad `vijay-prod` ki `AdministratorAccess` ghatana
   - [x] 1 `stage` setting (2026-12-29): `lib/stage.ts`, default dev, Prod sirf `-c stage=prod` se; galat account ke credentials par ruk jata hai (dono taraf live jaancha). Prod account ID git-ignored `accounts.local.json` mein (CI mein `CAREDESK_PROD_ACCOUNT`). Dev ka `cdk diff` khaali
   - [x] 2 Prod suraksha (code, 2026-12-29): Aurora, S3, KMS, Cognito `RETAIN`; Aurora + Cognito `deletionProtection`; 7 din backup; bucket apne aap khaali nahi; Stateful stack `terminationProtection`; PR wala GitHub role sirf Dev mein. Baaki: Prod ka pehla deploy (bootstrap, `db:migrate`, `db:users`, web address `webOrigins.prod` mein), DB secrets par `RETAIN` sochna
-  - [ ] 3 GitHub environments + deploy role. Kram zaroori: **pehle GitHub par taala, phir AWS mein role** (workflow mein likha environment na ho to GitHub use bina taale ke khud bana deta hai)
+  - [x] 3 GitHub environments + deploy role. Kram zaroori: **pehle GitHub par taala, phir AWS mein role** (workflow mein likha environment na ho to GitHub use bina taale ke khud bana deta hai)
     - [x] Deploy role ka code (2026-12-29): `lib/constructs/deploy-role.ts`; trust exact `environment:dev` / `environment:production`; ijazat sirf CDK bootstrap roles ki; Prod mein PR role nahi; tests
     - [x] GitHub (2026-12-29, API se jaancha): `production` par approval (akele hain, to khud approve; checklist doosre developer ki nazar se) aur sirf `v*` release tag; `dev` sirf `main` se
     - [x] Role Dev mein deploy (2026-12-29); ARN `dev` environment ke secret `AWS_DEPLOY_ROLE_ARN` mein
-    - [ ] Role Prod mein (pehle `cdk bootstrap`)
+    - [x] Prod mein `cdk bootstrap` (`--termination-protection`) + deploy role (2027-01-01); trust sirf `environment:production`, PR role nahi; ARN `production` environment ke secret mein
   - [ ] 4 Deploy workflow (2026-12-29, Vijay ka faisla: release se): merge → Dev apne aap → test → release tag `v1.0.0` → approval → wahi code Prod. Hotfix: Prod wale tag se branch, phir cherry-pick `main` mein
-    - [ ] Dev hissa: `.github/workflows/deploy.yml` (CI pass → `cdk deploy` → website) likha; role ko website bucket + CloudFront ki ijazat Dev mein deploy (2026-12-30). Baaki: merge ke baad pehla asli run dekhna
+    - [x] Dev hissa: `.github/workflows/deploy.yml` (CI pass → `cdk deploy` → website) likha; role ko website bucket + CloudFront ki ijazat Dev mein deploy (2026-12-30). Pehla asli run pass (PR 15, ~3 minute): teeno stacks mein sirf CDK metadata badla, live site par commit `3ac00ed`
     - Pipeline mein nahi: `CareDesk-GitHub` (pipeline ka apna role, laptop se) aur `db:migrate` (haath se)
     - [ ] Prod hissa: tag → approval → Prod
+    - [ ] Prod mein `db:migrate` se **pehle**: `002_seed_dummy.sql` naqli patients daalta hai → migrations se bahar nikalna (sirf Dev ke liye), warna Prod mein naqli data
+    - [ ] Pehle release ke baad: Prod ka web address `webOrigins.prod` mein → doosra release (tab tak file upload/download band)
   - [ ] 5 Todkar seekhna: galat deploy, phir rollback; incident note
 - [ ] Hafta 3 security (2026-12-29 ko tay kiya; deploy role banane se **pehle** 1-3):
   - [x] GitHub account par 2FA (2026-12-29, Vijay ne chalu kiya)
